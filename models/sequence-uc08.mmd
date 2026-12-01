@@ -1,0 +1,159 @@
+%% UC-08 管理账户；依据 doc/需求/SRS.md §3.2 UC-08、§4.2 NFR-02。
+%% SSO 用于注册及找回密码的身份核验；日常登录使用平台账号。校园认证内部流程不展开。
+sequenceDiagram
+    autonumber
+    actor Student as 学生
+    participant Page as 账户页面
+    participant Account as 账户服务
+    participant SSO as 同济统一身份认证
+    participant Store as 账户库
+    participant Session as 会话管理
+
+    rect rgb(240, 248, 255)
+        Note over Student,Session: UC-08 注册
+        Student->>Page: 选择注册
+        Page->>Account: 发起在校身份核验
+        Account-->>Page: 返回校园认证入口
+        Page-->>Student: 跳转到校园认证
+        Student->>SSO: 完成校园认证
+        SSO-->>Account: 返回受验证的身份结果
+        alt 认证取消、失败或不符合在校资格
+            Account-->>Page: 拒绝注册，不创建账号
+            Page-->>Student: 提示认证未完成或不符合准入条件
+        else 在校身份验证成功
+            Account->>Account: 计算学号哈希；不持久化认证原文
+            Account->>Store: 查询学号哈希是否已绑定
+            Store-->>Account: 返回查重结果
+            alt 学号已绑定
+                Account-->>Page: 引导找回已有账号
+                Page-->>Student: 提示学号已绑定
+            else 学号未绑定
+                Account-->>Page: 允许填写平台账号资料
+                Student->>Page: 输入登录名、昵称和密码
+                Page->>Account: 提交注册资料
+                Account->>Account: 校验登录名和密码规则
+                Account->>Store: 检查登录名唯一性
+                Store-->>Account: 返回检查结果
+                alt 登录名占用或密码不符合规则
+                    Account-->>Page: 返回字段错误，不创建账号
+                    Page-->>Student: 提示修改
+                else 资料有效
+                    Account->>Account: 生成 Argon2id 加盐密码哈希
+                    Account->>Store: 保存账号、学号哈希和密码哈希
+                    Store-->>Account: 创建成功
+                    Account-->>Page: 注册成功，进入登录页
+                    Page-->>Student: 展示登录页
+                end
+            end
+        end
+    end
+
+    rect rgb(245, 250, 240)
+        Note over Student,Session: UC-08 日常登录
+        Student->>Page: 输入登录名和密码
+        Page->>Account: 请求登录
+        Account->>Store: 查询账号、失败次数与锁定期限
+        Store-->>Account: 返回账号状态和密码哈希
+        alt 账号仍在锁定期
+            Account-->>Page: 拒绝登录并提示剩余锁定时间
+            Page-->>Student: 展示锁定提示
+        else 可尝试登录
+            Account->>Account: 校验输入密码与存储哈希
+            alt 密码错误
+                Account->>Store: 记录失败次数；第 5 次锁定 15 分钟
+                Account-->>Page: 返回登录失败或锁定提示
+                Page-->>Student: 提示重试或等待解锁
+            else 密码正确
+                Account->>Store: 清除失败计数
+                Account->>Session: 建立平台会话
+                Session-->>Account: 返回安全会话 Cookie
+                Account-->>Page: 登录成功，返回昵称和会话
+                Page-->>Student: 进入平台，界面显示昵称
+            end
+        end
+    end
+
+    rect rgb(255, 249, 240)
+        Note over Student,Session: UC-08 修改密码（需要有效平台会话）
+        Student->>Page: 输入旧密码和新密码
+        Page->>Account: 提交改密码请求及当前会话
+        Account->>Session: 校验当前会话
+        Session-->>Account: 返回会话状态和账号标识
+        alt 会话无效或已过期
+            Account-->>Page: 拒绝修改
+            Page-->>Student: 提示重新登录
+        else 会话有效
+            Account->>Store: 读取当前密码哈希
+            Store-->>Account: 返回密码哈希
+            Account->>Account: 验证旧密码并校验新密码规则
+            alt 旧密码错误或新密码不符合规则
+                Account-->>Page: 拒绝更新并说明原因
+                Page-->>Student: 提示重新输入
+            else 验证通过
+                Account->>Account: 生成新的 Argon2id 加盐哈希
+                Account->>Store: 更新密码哈希
+                Store-->>Account: 更新成功
+                Account->>Session: 使该账号的其他会话失效
+                Session-->>Account: 失效完成
+                Account-->>Page: 返回改密码成功
+                Page-->>Student: 展示成功结果
+            end
+        end
+    end
+
+    rect rgb(250, 245, 255)
+        Note over Student,Session: UC-08 找回密码（重新通过校园 SSO）
+        Student->>Page: 选择找回密码
+        Page->>Account: 发起重新认证
+        Account-->>Page: 返回校园认证入口
+        Page-->>Student: 跳转到校园认证
+        Student->>SSO: 重新完成校园认证
+        SSO-->>Account: 返回受验证的身份结果
+        alt 认证取消、拒绝或失败
+            Account-->>Page: 拒绝重置，密码保持不变
+            Page-->>Student: 提示认证未完成
+        else 认证成功
+            Account->>Account: 计算学号哈希；不持久化认证原文
+            Account->>Store: 按学号哈希查找绑定账号
+            Store-->>Account: 返回匹配结果
+            alt 找不到匹配账号
+                Account-->>Page: 拒绝重置，密码保持不变
+                Page-->>Student: 提示身份与账号不匹配
+            else 找到绑定账号
+                Account-->>Page: 返回绑定该账号的一次性重置上下文
+                Student->>Page: 输入新密码
+                Page->>Account: 提交新密码及重置上下文
+                Account->>Account: 校验重置上下文和新密码规则
+                alt 上下文无效或新密码不符合规则
+                    Account-->>Page: 拒绝更新并返回错误原因
+                    Page-->>Student: 提示重新认证或修改新密码
+                else 新密码有效
+                    Account->>Account: 生成新的 Argon2id 加盐哈希
+                    Account->>Store: 更新匹配账号的密码哈希
+                    Store-->>Account: 更新成功
+                    Account-->>Page: 返回重置成功
+                    Page-->>Student: 提示使用平台账号登录
+                end
+            end
+        end
+    end
+
+    rect rgb(250, 250, 245)
+        Note over Student,Session: UC-08 注销账号（需要有效平台会话）
+        Student->>Page: 选择注销并确认操作
+        Page->>Account: 提交注销请求及当前会话
+        Account->>Session: 校验当前会话
+        Session-->>Account: 返回会话状态和账号标识
+        alt 会话无效或已过期
+            Account-->>Page: 拒绝注销
+            Page-->>Student: 提示重新登录
+        else 会话有效
+            Account->>Store: 关闭账号并清空昵称、资料和活动记录
+            Note over Account,Store: 保留学号哈希以限制注销后重注册；不保留认证原文
+            Store-->>Account: 注销数据处理完成
+            Account->>Session: 使该账号的会话失效
+            Session-->>Account: 会话失效完成
+            Account-->>Page: 返回注销成功
+            Page-->>Student: 返回未登录页面
+        end
+    end

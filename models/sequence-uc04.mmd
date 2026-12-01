@@ -1,0 +1,59 @@
+%% UC-04 变更通知；依据 doc/需求/SRS.md §3.2 UC-04、UC-05 与 NFR-04。
+%% 仅展开改期、改地点和取消；参与者主动退出属于同一用例的另一触发事件。
+sequenceDiagram
+    autonumber
+    actor Organizer as 发起者
+    actor Member as 受影响参与者
+    participant Page as 活动页面
+    participant Activity as 活动服务
+    participant Store as 活动与报名记录
+    participant Notice as 通知服务
+    participant Push as 系统推送服务
+
+    Organizer->>Page: 提交改期、改地点或取消
+    Page->>Activity: 请求变更活动
+    Activity->>Store: 校验发起者权限并读取活动与名单
+    Store-->>Activity: 活动、已确认者及待重新确认者
+    alt 变更无效或保存失败
+        Activity-->>Page: 返回错误，保留原活动和名单
+        Page-->>Organizer: 提示修改或重试
+    else 变更保存成功
+        alt 改期或改地点
+            Activity->>Store: 保存最新安排及变更版本
+            Activity->>Store: 将受影响的已确认者置为待重新确认
+            Note over Activity,Store: 已待重新确认且仍在名单中的用户也需收到本次通知
+            Activity->>Store: 更新名单与剩余名额
+            opt 变更后人数不足
+                Activity-->>Page: 提示发起者判断是否成行（US-13）
+            end
+        else 取消活动
+            Activity->>Store: 保存取消状态并更新名单
+        end
+        Activity->>Notice: 按变更版本生成受影响用户的通知
+        Notice->>Store: 写入可查询的站内消息及渠道状态
+        Store-->>Notice: 写入结果
+        opt 用户允许推送且通道可用
+            Notice->>Push: 请求发送变更或取消通知
+            Push-->>Notice: 返回发送结果
+            Notice->>Store: 记录推送结果，失败可追踪重试
+        end
+        Activity-->>Page: 返回最新活动状态
+        Page-->>Organizer: 展示变更结果
+        Member->>Page: 打开站内通知或活动详情
+        Page->>Activity: 查询最新活动与报名状态
+        Activity->>Store: 读取最新安排、通知和名单
+        Store-->>Activity: 返回当前业务结果
+        Activity-->>Page: 返回最新状态
+        Page-->>Member: 展示变更；接收通知不等于重新确认
+        opt 改期或改地点后参与者重新确认
+            Member->>Page: 确认最新安排
+            Page->>Activity: 提交重新确认
+            Activity->>Store: 校验并更新为已确认
+            Store-->>Activity: 当前名单与名额
+            Activity-->>Page: 返回确认结果
+            Page-->>Member: 展示重新确认结果
+        end
+        opt 超过待重新确认期限
+            Activity->>Store: 将未重新确认者移出名单并更新名额
+        end
+    end
