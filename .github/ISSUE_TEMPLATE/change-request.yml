@@ -1,0 +1,95 @@
+name: 需求变更申请
+description: 改需求之前先开这张单。变更走 Issue + PR，不走口头。
+title: "[CHG] "
+labels: ["change-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **先读 `doc/需求/变更流程.md`。**
+
+        这张单不是讨论区，是变更的正式起点：写不清影响范围，评审不会批。
+        合并后会回填到 SRS 第 9 章，并关联本 Issue 与对应 PR。
+
+  - type: dropdown
+    id: change-type
+    attributes:
+      label: 变更类型
+      options:
+        - 新增需求
+        - 修改需求（描述 / 验收标准 / 优先级）
+        - 删除需求
+        - 用例调整
+        - 范围或非目标调整
+    validations:
+      required: true
+
+  - type: input
+    id: target
+    attributes:
+      label: 变更对象
+      description: 需求编号（US-xx / NFR-xx）或用例编号（UC-xx），多个用逗号分隔
+      placeholder: US-21, UC-08
+    validations:
+      required: true
+
+  - type: textarea
+    id: change
+    attributes:
+      label: 改成什么
+      description: 写清变更后的表述。不要写"优化一下"，要写具体改成哪句话、哪条验收标准。
+    validations:
+      required: true
+
+  - type: textarea
+    id: reason
+    attributes:
+      label: 为什么改
+      description: 新证据 / 课堂评审意见 / 技术约束 / 范围调整。有证据的贴链接。
+      placeholder: 例：11-27 课堂评审指出认证方式与学校统一身份认证冲突，见 SRS §2.6
+    validations:
+      required: true
+
+  - type: textarea
+    id: impact
+    attributes:
+      label: 影响分析
+      description: 逐项写清楚。缺任何一项，评审直接退回。
+      value: |
+        - 影响的需求：
+        - 影响的用例：
+        - 影响的验收标准 / 测试用例：
+        - 影响的模型（类图 / 状态图 / 顺序图）：
+        - 是否影响已发布基线（v1.0）：
+    validations:
+      required: true
+
+  - type: dropdown
+    id: baseline
+    attributes:
+      label: 是否改动已发布基线
+      options:
+        - 否，属于澄清（表述更准确，语义不变）
+        - 是，需要评审后升版本
+    validations:
+      required: true
+
+  - type: dropdown
+    id: urgency
+    attributes:
+      label: 建议处理时点
+      options:
+        - 本轮内处理
+        - 下一迭代
+        - 拒绝并记录理由
+    validations:
+      required: true
+
+  - type: input
+    id: pr
+    attributes:
+      label: 关联 PR
+      description: 改完后回填，例如 #41
+      placeholder: "#41"
+    validations:
+      required: false
