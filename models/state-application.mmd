@@ -1,0 +1,95 @@
+---
+config:
+  theme: base
+  themeVariables:
+    fontFamily: '"Microsoft YaHei", "Noto Sans SC", sans-serif'
+    fontSize: 16px
+    background: '#ffffff'
+    primaryColor: '#eef4f8'
+    primaryTextColor: '#19354a'
+    primaryBorderColor: '#607c91'
+    lineColor: '#456075'
+    labelBackgroundColor: '#ffffff'
+    clusterBkg: '#f8fafc'
+    clusterBorder: '#a6b7c2'
+  state:
+    nodeSpacing: 180
+    rankSpacing: 90
+---
+%% 龚滢蓉 · 报名状态机（每位申请人在同一活动中的一份 Application）
+%% 依据 doc/需求/SRS.md 的 UC-02、UC-03、UC-04、§7 验收与 §8 待决项。
+%% US-07/08（#12、#28）、US-09/10（#29、#30）、US-06/12/14（#11、#8、#14）、NFR-01/03（#33、#35）。
+%% 模型操作见 class-diagram.mmd：Activity.submitApplication()/advanceWaitlist()，
+%% Application.accept()/reject()/confirm()/requireReconfirmation()/expireReconfirmation()/withdraw()。
+stateDiagram-v2
+    accTitle: 报名如何从申请走到确认
+    accDescr: 一份报名可经审批或候补得到确认。活动变更后需本人重新确认。图中同时给出拒绝、退出、超时、候补顺延和活动取消的路径。
+
+    [*] --> Active : 首次有效申请
+    state "报名处理中" as Active {
+        state Admission <<choice>>
+        state "已提交" as Submitted
+        state "已接受" as Accepted
+        state "候补中" as Waiting
+        state "待确认补位" as Offered
+        state "已确认" as Confirmed
+        state "待重新确认" as Reconfirming
+        state QueuePolicy <<choice>>
+
+        [*] --> Admission
+        Admission --> Submitted : 有可申请名额
+        Admission --> Waiting : 满员且允许候补 / 入队
+        Submitted --> Accepted : 有余位时接受 / 预留一席
+        Submitted --> Waiting : 审批时满员且可候补
+        Accepted --> Confirmed : 本人确认 / 沿用预留名额
+
+        Waiting --> Offered : 队首获补位通知
+        Offered --> Confirmed : 本人确认补位且名额有效
+        Offered --> QueuePolicy : 放弃或超时 / 顺延
+        QueuePolicy --> Waiting : 按规则回队尾
+
+        Confirmed --> Reconfirming : 改期或改地点
+
+        Reconfirming : 再次变更 / 通知最新安排
+        Reconfirming --> Confirmed : 本人确认最新安排
+
+        Confirmed : 标记已到场 / 名单不变
+    }
+
+    state "已拒绝" as Rejected
+    state "已退出" as Withdrawn
+    state "已移出名单" as Expired
+    state "候补结束" as LeftQueue
+    state "活动取消（报名结束）" as Cancelled
+
+    Submitted --> Rejected : 发起者拒绝
+    Confirmed --> Withdrawn : 本人退出
+    Reconfirming --> Withdrawn : 退出
+    Reconfirming --> Expired : 确认超时
+    QueuePolicy --> LeftQueue : 按规则移出队列
+    Active --> Cancelled : 开始前取消 / 通知参与者
+
+
+    classDef neutral fill:#edf3f8,stroke:#6e8799,stroke-width:1.5px,color:#243d50
+    classDef action fill:#fff2d9,stroke:#9b7028,stroke-width:1.5px,color:#50360d
+    classDef confirmed fill:#dff3eb,stroke:#47846e,stroke-width:2px,color:#174b3b
+    classDef closed fill:#f1f3f5,stroke:#83919b,stroke-width:1.5px,color:#34444f
+    classDef cancelled fill:#fbe9e7,stroke:#bc7770,stroke-width:1.5px,color:#6d302c
+    class Submitted,Waiting neutral
+    class Accepted,Offered,Reconfirming action
+    class Confirmed confirmed
+    class Rejected,Withdrawn,Expired,LeftQueue closed
+    class Cancelled cancelled
+
+    %% 同一活动、同一申请人的断网重试返回原记录的当前状态。只在首次成功提交时进入起点。
+    %% 接受申请由发起者操作。并发审批、补位或重新确认时原子校验当前状态、名额与适用的安排版本；每份申请至多占一席。
+    %% 放弃或超时后，当前空位优先顺延给其余候补者，保持队列相对顺序。即使回到队尾，
+    %% 也不得因同一空位立即重邀刚放弃或超时者；由 Activity.advanceWaitlist() 处理下一份申请。
+    %% #29/#30：递补获准后，队首应在 1 分钟内收到通知；推送遵循用户授权。距开始不足 24 小时
+    %% 的正式活动先提示发起者决定是否递补；向获邀者注明距开始时间。顺延同时通知发起者。
+    %% §8 待评审：已接受与待重新确认的保留时限、补位响应期限和候补入口；放弃/超时后的排位策略
+    %% 以 QueuePolicy 表示两种可能。待重新确认期间显示最新安排；标记已到场不改变名单（#28）。
+    %% Cancelled 表示上层活动已取消、停止审批及递补；各类报名最终显示的状态仍待 §8 评审。
+    %% 安排变更指改期或改地点。本人须对最新安排重新确认且名额仍有效；重确认超时则移出名单并更新名额。
+    %% 退出保留历史，原因选填。开始后退出不改写开场时冻结的结算名单（v1.1 UC-12）。
+    %% 新报名在满员且允许候补时按提交顺序入队；补位须在名额有效时由获邀者本人确认。
