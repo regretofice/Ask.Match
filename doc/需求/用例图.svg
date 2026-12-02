@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="820" viewBox="0 0 1080 820" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="883" viewBox="0 0 1080 883" role="img" aria-labelledby="title description">
   <title id="title">有问必搭 UML 用例图</title>
-  <desc id="description">系统边界内包含 11 个用例。发起者、参与者、运营管理员和外部的同济统一身份认证及系统推送服务位于边界外。实线表示主参与，虚线表示协作。UC-05、UC-09 由系统内部事件触发。</desc>
+  <desc id="description">系统边界内包含 12 个用例。发起者、参与者、运营管理员和外部的同济统一身份认证及系统推送服务位于边界外。实线表示主参与，虚线表示协作。UC-05、UC-09 由系统内部事件触发，UC-12 的到时结算由系统自动触发。</desc>
   <style>
     text { font-family: "Microsoft YaHei", "Noto Sans CJK SC", "PingFang SC", sans-serif; fill: #172b4d; }
     .boundary { fill: #f7faff; stroke: #243b5a; stroke-width: 2; }
@@ -16,8 +16,8 @@
     .service rect { fill: #f2f6fa; stroke: #527398; stroke-width: 1.6; }
     .service .stereotype, .legend { font-size: 14px; fill: #40566f; font-weight: 400; }
   </style>
-  <rect width="1080" height="820" fill="white"/>
-  <rect class="boundary" x="230" y="40" width="566" height="722"/>
+  <rect width="1080" height="883" fill="white"/>
+  <rect class="boundary" x="230" y="40" width="566" height="785"/>
   <text class="heading" x="252" y="71">有问必搭系统</text>
   <g aria-label="参与者关联">
     <path class="secondary" data-actor="O" data-uc="UC-02" d="M 120 173 L 352 167"/>
@@ -31,12 +31,15 @@
     <path class="main" data-actor="O" data-uc="UC-01" d="M 120 173 L 352 104"/>
     <path class="main" data-actor="O" data-uc="UC-03" d="M 120 173 L 352 230"/>
     <path class="main" data-actor="O" data-uc="UC-04" d="M 120 173 L 352 293"/>
+    <path class="main" data-actor="O" data-uc="UC-06" d="M 120 173 L 352 419"/>
+    <path class="main" data-actor="O" data-uc="UC-12" d="M 120 173 L 352 797"/>
     <path class="main" data-actor="P" data-uc="UC-02" d="M 120 423 L 352 167"/>
     <path class="main" data-actor="P" data-uc="UC-04" d="M 120 423 L 352 293"/>
     <path class="main" data-actor="P" data-uc="UC-06" d="M 120 423 L 352 419"/>
     <path class="main" data-actor="P" data-uc="UC-07" d="M 120 423 L 352 482"/>
     <path class="main" data-actor="P" data-uc="UC-08" d="M 120 423 L 352 545"/>
     <path class="main" data-actor="P" data-uc="UC-10" d="M 120 423 L 352 671"/>
+    <path class="main" data-actor="P" data-uc="UC-12" d="M 120 423 L 352 797"/>
     <path class="main" data-actor="A" data-uc="UC-10" d="M 897 673 L 674 671"/>
     <path class="main" data-actor="A" data-uc="UC-11" d="M 897 673 L 674 734"/>
   </g>
@@ -85,6 +88,10 @@
       <ellipse rx="161" ry="25"/>
       <text><tspan class="case-id">UC-11</tspan><tspan dx="12">管理运营事务</tspan></text>
     </g>
+    <g data-use-case="UC-12" transform="translate(513 797)">
+      <ellipse rx="161" ry="25"/>
+      <text><tspan class="case-id">UC-12</tspan><tspan dx="12">活动失约投票与履约抵消</tspan></text>
+    </g>
   </g>
   <g aria-label="用户角色">
     <g transform="translate(92 173)">
@@ -114,10 +121,10 @@
     <text x="102" y="15">同济统一身份认证</text>
   </g>
   <g aria-label="图例">
-    <path class="main" d="M 232 791 H 272"/>
-    <text class="legend" x="284" y="796">主参与者</text>
-    <path class="secondary" d="M 382 791 H 422"/>
-    <text class="legend" x="434" y="796">次参与者</text>
-    <text class="legend" x="554" y="796">UC-05、UC-09 由系统事件触发</text>
+    <path class="main" d="M 232 854 H 272"/>
+    <text class="legend" x="284" y="859">主参与者</text>
+    <path class="secondary" d="M 382 854 H 422"/>
+    <text class="legend" x="434" y="859">次参与者</text>
+    <text class="legend" x="554" y="859">系统触发 UC-05、UC-09 及 UC-12 的到时结算</text>
   </g>
 </svg>
