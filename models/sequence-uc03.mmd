@@ -1,0 +1,78 @@
+sequenceDiagram
+    autonumber
+    actor Organizer as 发起者
+    participant Activity as 活动
+    participant Application as 报名记录
+    participant Notification as 通知
+    actor Student as 申请者
+    actor Waitlisted as 候补首位
+
+    opt 发起者打开申请列表
+        Organizer->>Activity: 查看待审批申请
+        Activity-->>Organizer: 显示申请者昵称、当前失约次数及获准展示的资料
+        Note over Organizer,Activity: 按资料可见规则展示，确认前响应不含联系方式
+        alt 发起者拒绝申请
+            Organizer->>Activity: 拒绝申请
+            Activity->>Application: 记录拒绝结果
+            Activity->>Notification: 生成审批结果通知
+            Notification->>Student: 通知申请未获接受
+        else 发起者接受申请
+            alt 单条审批
+                Organizer->>Activity: 接受一条申请
+            else 两条审批请求同时到达且只剩一个名额
+                par 审批请求 A
+                    Organizer->>Activity: 接受申请 A
+                and 审批请求 B
+                    Organizer->>Activity: 接受申请 B
+                end
+            end
+            loop 对每条接受请求检查并处理
+                critical 名额检查与预留不可分开
+                    Activity->>Activity: 检查剩余名额
+                    alt 仍有剩余名额
+                        Activity->>Application: 置为已接受，同时为该申请预留一个名额
+                        Activity-->>Organizer: 返回审批成功
+                    else 名额已满
+                        Activity-->>Organizer: 返回未能接受及剩余名额
+                    end
+                end
+            end
+            Note over Activity,Application: NFR-01：只剩一个名额时最多一条成功；剩 10 个名额时本轮累计预留或确认不超过 10 个
+            opt 申请已获接受
+                Activity->>Notification: 生成接受通知
+                Notification->>Student: 通知申请已接受，等待本人确认
+            end
+        end
+    end
+
+    opt 已接受的申请者确认参加
+        Student->>Activity: 确认参加
+        Activity->>Application: 置为已确认，沿用预留名额
+        Activity-->>Student: 返回已确认和在名单中的状态
+    end
+
+    opt 名额已满时收到新的候补申请
+        Student->>Activity: 提交候补申请（入口规则待评审）
+        Activity->>Application: 按候补规则把新申请加入候补队列
+        Activity-->>Student: 告知已进入候补
+    end
+
+    opt 已有名额释放且候补队列有人
+        Activity->>Application: 查找候补队列第 1 位
+        Activity->>Notification: 生成补位通知
+        Notification->>Waitlisted: 询问是否补位
+        Waitlisted->>Activity: 回复是否补位
+        opt 候补者确认补位
+            Activity->>Application: 记录补位确认并更新名单与剩余名额
+            Activity-->>Waitlisted: 返回补位结果
+        end
+        Note over Activity,Waitlisted: 递补时限、未确认或拒绝后的处理按评审结论补充
+    end
+
+    opt 参与者查看自己的参加状态
+        Student->>Activity: 打开活动详情，查看参加状态
+        Activity->>Application: 查询当前状态及名单归属
+        Application-->>Activity: 返回申请状态及是否仍在名单
+        Activity-->>Student: 展示当前参加状态
+        Note over Activity,Student: US-11 名单冲突提示范围待评审
+    end
