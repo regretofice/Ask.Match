@@ -1,211 +1,103 @@
-%% 依据 doc/需求/SRS.md v1.1。模型元素按 Class.operation() 引用。
-%% UC-01 Activity.publish()、Activity.commonAvailableSlots()
-%% UC-02 Activity.search()、Activity.submitApplication()、Profile.viewFor()、Notification.createFor()
-%% UC-03 Application.accept()、Application.reject()、Application.confirm()、Activity.remainingSlots()、Activity.advanceWaitlist()
-%% UC-04 Activity.changeSchedule()、Activity.cancel()、ActivityChange、Application.requireReconfirmation()、Application.withdraw()
-%% UC-05 Notification.createFor()、Notification.retryPush()、PushService.send()
-%% UC-06 Profile.viewFor()、Profile.updateVisibility()、Profile.relationshipWith()
-%% UC-07 Activity.findTemporaryMatches()、Activity.kind
-%% UC-08 Account.register()、Account.signIn()、Account.changePassword()、Account.resetPassword()、Account.close()、Session、CampusSSO
-%% UC-09 Activity.unlistIfEligible()、Activity.remainingSlots()
-%% UC-10 Report.submit()、Report.beginReview()、Report.decideDisposition()、Report.submitAppeal()、Report.reviewAppeal()、Notification.createFor()
-%% UC-11 User.hasOperationsAccess()、Profile.viewContactWithAuthorization()、Report、Activity.unlist()、AuditEntry.record()
-%% UC-12 Activity.start()、ActivitySettlement.openNoShowVote()、ActivitySettlement.endEarly()、ActivitySettlement.endAutomatically()、NoShowVote.cast()、NoShowVote.resolve()、User.recordNoShow()、User.recordFulfillment()
+%% 依据 SRS v1.1 和第 04 课类图要求。按用例列出相关类。
+%% UC-01 发布活动 — Activity、User
+%% UC-02 浏览活动并申请 — Activity、Application、User
+%% UC-03 审批申请并管理名额 — Activity、Application、User
+%% UC-04 变更活动或退出 — Activity、Application、Notification
+%% UC-05 发送消息与提醒 — Notification、User、PushService
+%% UC-06 查看资料与管理可见范围 — User
+%% UC-07 查找临时同伴 — Activity、User
+%% UC-08 管理账户 — User、CampusSSO
+%% UC-09 自动下架活动 — Activity、Application
+%% UC-10 举报与处理违规 — Report、User
+%% UC-11 管理运营事务 — User、Report、Activity
+%% UC-12 活动失约投票与履约抵消 — Activity、ActivitySettlement、NoShowVote、User
 
 classDiagram
     direction TB
-    accTitle: 有问必搭领域类图
-    accDescr: 依据 SRS v1.1，覆盖发布、报名、通知、资料、账户、运营和失约结算等 12 个用例。
+    accTitle: 有问必搭类图
+    accDescr: 展示用户、活动、报名、通知、举报和失约结算的核心职责。
 
-    class User["User · 用户"] {
-        -UserId id
-        -int currentNoShowCount
-        -int fulfillmentProgress
-        +hasOperationsAccess() bool
-        +recordNoShow()
-        +recordFulfillment()
+    class User["用户"] {
+        账号状态
+        昵称
+        资料可见范围
+        当前失约次数
+        运营权限
+        管理账号()
+        查看资料()
+        设置资料可见范围()
+        抵消失约()
     }
 
-    class Profile["Profile · 个人资料"] {
-        -String nickname
-        -FieldVisibility visibility
-        -ContactDetails contactDetails
-        +viewFor(viewer, participationStatus)
-        +updateVisibility(field, visibility)
-        +relationshipWith(viewer)
-        +viewContactWithAuthorization(operator)
+    class Activity["活动"] {
+        活动类型
+        时间和地点
+        人数上限
+        活动状态
+        发布活动()
+        查找活动或同伴()
+        变更或取消活动()
+        下架活动()
     }
 
-    class Account["Account · 平台账号"] {
-        -String loginName
-        -String passwordHash
-        -String studentIdHash
-        -int failedLoginAttempts
-        -DateTime lockedUntil
-        +register()
-        +signIn() Session
-        +changePassword()
-        +resetPassword()
-        +close()
+    class Application["参加申请"] {
+        报名状态
+        候补顺序
+        提交申请()
+        审批申请()
+        确认或退出()
+        递补名额()
     }
 
-    class Session["Session · 平台会话"] {
-        -DateTime expiresAt
-        +isValid(at) bool
-        +refreshExpiry(at)
-        +invalidate()
+    class Notification["通知"] {
+        通知类型
+        送达状态
+        发送通知()
     }
 
-    class CampusSSO["CampusSSO · 同济统一身份认证"] {
-        <<boundary>>
-        +verifyStudentIdentity()
+    class Report["违规举报"] {
+        举报内容
+        处理状态
+        处置结果
+        提交举报()
+        核实与处置()
+        处理申诉()
     }
 
-    class Activity["Activity · 活动"] {
-        -ActivityKind kind
-        -ActivityType type
-        -DateTime startsAt
-        -String location
-        -int capacity
-        -bool shareCost
-        -ActivityStatus status
-        -UnlistingReason unlistingReason
-        +publish()
-        +commonAvailableSlots()
-        +search(filters)$
-        +findTemporaryMatches(type, timeSlot)$
-        +submitApplication(applicant) Application
-        +remainingSlots() int
-        +advanceWaitlist()
-        +changeSchedule(time, location)
-        +cancel()
-        +unlistIfEligible(at)
-        +unlist(reason)
-        +start(at) ActivitySettlement
+    class ActivitySettlement["活动结算"] {
+        结算名单
+        结束时间
+        履约结果
+        发起失约投票()
+        结束活动并结算()
     }
 
-    class Application["Application · 参加申请"] {
-        -ApplicationStatus status
-        -DateTime submittedAt
-        -int waitlistPosition
-        -String withdrawalReason
-        +accept()
-        +reject()
-        +confirm()
-        +requireReconfirmation()
-        +expireReconfirmation()
-        +withdraw(reason)
+    class NoShowVote["失约投票"] {
+        表态记录
+        投票结果
+        记录表态()
+        判定失约()
     }
 
-    class ActivityChange["ActivityChange · 活动变更"] {
-        -int version
-        -ChangeKind kind
-        -DateTime recordedAt
-        -DateTime previousStart
-        -DateTime newStart
-        -String previousLocation
-        -String newLocation
+    class CampusSSO["同济统一身份认证"] {
+        <<外部系统>>
+        核验学生身份()
     }
 
-    class Notification["Notification · 通知"] {
-        -NotificationType event
-        -DateTime createdAt
-        -DeliveryStatus inboxStatus
-        -DeliveryStatus pushStatus
-        +createFor(event, recipient)$
-        +retryPush()
+    class PushService["系统推送服务"] {
+        <<外部系统>>
+        发送推送()
     }
-
-    class PushService["PushService · 系统推送服务"] {
-        <<boundary>>
-        +send(notification)
-    }
-
-    class Report["Report · 违规举报"] {
-        -ReportCategory category
-        -String description
-        -ReportStatus status
-        -Disposition disposition
-        -AppealStatus appealStatus
-        +submit()
-        +beginReview(operator)
-        +decideDisposition(disposition)
-        +submitAppeal(reason)
-        +reviewAppeal(result)
-    }
-
-    class AuditEntry["AuditEntry · 运营审计记录"] {
-        -String operation
-        -String targetReference
-        -DateTime occurredAt
-        -AuditResult result
-        +record(actor, operation, result)$
-    }
-
-    class ActivitySettlement["ActivitySettlement · 活动结算"] {
-        -DateTime openedAt
-        -DateTime autoEndsAt
-        -DateTime settledAt
-        +openNoShowVote(initiator, target) NoShowVote
-        +requiredYesVotes() int
-        +endEarly(requester, at)
-        +endAutomatically(at)
-        -settleOnce(at)
-    }
-
-    class SettlementMember["SettlementMember · 结算名单成员"] {
-        -AttendanceOutcome outcome
-        +recordOutcome(outcome)
-    }
-
-    class NoShowVote["NoShowVote · 失约投票"] {
-        -SettlementMember initiator
-        -DateTime openedAt
-        -VoteStatus status
-        +cast(voter, choice)
-        +resolve(requiredYesVotes)
-    }
-
-    class Ballot["Ballot · 表态记录"] {
-        -VoteChoice choice
-        -DateTime castAt
-    }
-
-    User "1" *-- "1" Profile : 个人资料
-    Account "1" -- "0..1" User : 绑定用户
-    Account "1" *-- "0..*" Session : 登录会话
-    Account ..> CampusSSO : 注册和找回密码
 
     User "1" -- "0..*" Activity : 发起
-    User "1" -- "0..*" Application : 提交
-    Activity "1" *-- "0..*" Application : 参加申请
-    Activity "1" *-- "0..*" ActivityChange : 变更记录
+    User "1" -- "0..*" Application : 提交申请
+    Activity "1" *-- "0..*" Application : 报名记录
     Activity "0..1" -- "0..*" Notification : 关联活动
-    ActivityChange "0..1" -- "0..*" Notification : 对应变更
     User "1" -- "0..*" Notification : 接收
-    Notification ..> PushService : 用户允许时推送
-
-    User "1" -- "0..*" Report : 提交举报
+    User "1" -- "0..*" Report : 举报
     Activity "0..1" -- "0..*" Report : 涉及活动
-    User "1" -- "0..*" AuditEntry : 操作人
-
     Activity "1" *-- "0..1" ActivitySettlement : 本场结算
-    ActivitySettlement "1" *-- "1..*" SettlementMember : 开始时的名单
-    User "1" -- "0..*" SettlementMember : 结算结果归属
-    ActivitySettlement "1" *-- "0..*" NoShowVote : 受理投票
-    NoShowVote "0..*" --> "1" SettlementMember : 被投票者
-    NoShowVote "1" *-- "0..*" Ballot : 有效表态
-    Ballot "0..*" --> "1" SettlementMember : 投票者
-
-    note for Activity "临时意向复用 Activity。\n下架后，结算名单内的成员仍可进入活动。"
-    note for Profile "有权查看资料时始终展示失约次数。\n联系方式在确认参加前不下发。"
-    note for ActivitySettlement "开始时固定发起者与已确认参与者。\n满 24 小时自动结束，仅结算一次。\n针对发起者的投票待结算时禁止提前结束。"
-    note for NoShowVote "每场活动对同一人仅发起一次。\n同意票门槛为名单人数的一半（向上取整）。\n被投票者不能给自己投票。\n每名有资格的成员只表态一次。"
-
-    %% 同一活动同一申请人的重试返回原记录。并发接受时校验名额上限，确认沿用已预留名额。
-    %% ActivityKind 有活动与临时意向两种。同校、同一时段按活动类型查找临时同伴。
-    %% 每人每场活动只有一个 AttendanceOutcome。投票未通过计履约，开始前取消无结算。
-    %% recordFulfillment() 在失约大于零时累计进度。每两次履约抵消一次失约，归零时清空进度。
-    %% UC-04 记录变更版本并处理重新确认。开始后退出不改变本场结算名单。
-    %% UC-11 仅具备运营权限的用户可访问运营数据。查完整联系方式需二次授权并审计。
-    %% SSO 认证原文不保留。平台会话按 7 天滑动过期，密码修改后使其他会话失效。
+    ActivitySettlement "1" *-- "0..*" NoShowVote : 发起的投票
+    User "1" -- "0..*" NoShowVote : 被投票
+    User ..> CampusSSO : 注册和找回密码
+    Notification ..> PushService : 推送通知
