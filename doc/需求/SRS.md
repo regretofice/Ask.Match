@@ -1,9 +1,9 @@
 # 有问必“搭”软件需求规格说明书（SRS）
 
 - 版本：**v1.1**
-- 修订日期：2026-12-02
+- 修订日期：2026-12-08
 - 对应课程：第 03 课 · 第 11 周 · SRS 定稿；第 04 课起进入分析建模
-- 状态：**待评审**（已发布基线为 v1.0）
+- 状态：**已通过第二轮评审（定稿）**
 - [修订历史](#change-history)
 
 > 首轮评审：2026-11-27 课堂逐组评审。
@@ -187,9 +187,35 @@
 | 参与者 | 主：发起者；次：参与者 |
 | 前置条件 | 活动与相关申请记录存在 |
 | 触发事件 | 发起者打开申请列表，或参与者前往活动详情查看自己的参加状态 |
-| 基本流程 | 1. 发起者查看申请者的昵称、当前失约次数及其他获准展示的资料<br/>2. 发起者可参考失约次数，自行接受或拒绝申请<br/>3. 发起者接受后，系统将申请置为「已接受」，预留一个名额<br/>4. 系统通知申请者<br/>5. 申请者确认后，状态变为「已确认」，沿用已预留名额<br/>6. 参与者可以在活动详情查看自己的参加状态和是否仍在名单中。名单冲突提示范围见[待决项](#open-questions) |
-| 异常流程 | 3a. 名额已满时，新申请进入候补队列<br/>3b. 并发审批时，系统按 NFR-01 检查名额上限<br/>5a. 活动时间变更时，按 [UC-04](#uc-04) 进入待重新确认<br/>6a. 已确认者退出后，候补第 1 位收到通知并确认是否补位。递补时限见[待决项](#open-questions) |
+| 基本流程 | 1. 发起者查看申请者的昵称、当前失约次数及其他获准展示的资料<br/>2. 发起者可参考失约次数，自行接受或拒绝申请<br/>3. 发起者接受后，系统将申请置为「已接受」，预留一个名额，并按[确认时限参数](#confirm-window)计算确认截止时间<br/>4. 系统通知申请者，通知中显示确认截止时间<br/>5. 申请者确认后，状态变为「已确认」，沿用已预留名额<br/>6. 参与者可以在活动详情查看自己的参加状态和是否仍在名单中。名单冲突提示范围见[待决项](#open-questions) |
+| 异常流程 | 3a. 名额已满时，新申请进入候补队列<br/>3b. 并发审批时，系统按 NFR-01 检查名额上限<br/>5a. 申请者在确认截止时间前未确认，系统自动释放名额，并顺延给候补第 1 位<br/>5b. 活动时间变更时，按 [UC-04](#uc-04) 进入待重新确认<br/>6a. 已确认者退出后，候补第 1 位收到通知并确认是否补位；超时未响应则自动顺延下一位，**超时不记为失约**<br/>6b. 到达开始前 5 分钟，系统停止新增申请与候补，按当前「已确认」名单锁定；仍在「待确认」或「候补顺延」中的申请自动失效并通知本人 |
 | 后置条件 | 名单状态与剩余名额一致；所有相关方收到对应通知 |
+
+<a name="confirm-window"></a>
+
+**名额保留与确认时限参数**
+
+| 项 | 取值 | 说明 |
+|---|---|---|
+| 默认确认时限 | **24 小时** | 发起者未设置时使用 |
+| 可调范围 | **0.5 小时 ～ 7 天** | 发起者按「xx 天 xx 时 xx 分」填写 |
+| 临近压缩 | 活动开始前 **1 小时内**提交的申请，确认时限上限压到 **30 分钟** | 对所有申请者生效，**含候补** |
+| 名单锁定 | 活动开始前 **5 分钟**停止新增申请与候补 | 此后名额不再变动 |
+
+**确认截止时间判定式**
+
+```
+确认截止 = min(申请时刻 + 设定时限, 活动开始时刻 − 5 分钟)
+
+若 申请时刻 > 活动开始时刻 − 1 小时：
+    确认截止 = min(确认截止, 申请时刻 + 30 分钟)
+```
+
+三条约束：
+
+1. 设定时限不得超过「申请时刻 → 开始前 5 分钟」的剩余时间，超出部分按剩余时间计。
+2. 5 分钟锁定后，仍在「待确认」或「候补顺延」中的申请自动失效，并通知本人与发起者。
+3. 候补递补的确认窗口同样受 30 分钟上限与 5 分钟锁定两条约束。
 
 <a name="uc-04"></a>
 
@@ -200,9 +226,20 @@
 | 参与者 | 主：参与者 / 发起者 |
 | 前置条件 | 活动已发布；退出操作由已确认参加的用户发起 |
 | 触发事件 | 发起者改期、改地点或取消活动，或参与者退出 |
-| 基本流程 | 1. 系统记录发起者对活动的变更或参与者的退出，参与者可自行决定是否填写退出原因<br/>2. 改期或改地点时，系统将受影响的已确认者置为「待重新确认」，并通知这些用户和此前待重新确认且仍在名单中的用户。取消时，系统向相关参与者发送明确的取消通知<br/>3. 系统根据参与情况更新名单与剩余名额 |
-| 异常流程 | 3a. 变更导致人数不足，提示发起者判断是否成行（US-13）<br/>3b. 超时未重新确认，从名单中移除 |
-| 后置条件 | 名单反映真实安排；相关方收到通知 |
+| 基本流程 | 1. 系统记录发起者对活动的变更或参与者的退出，参与者可自行决定是否填写退出原因<br/>2. 改期或改地点时，系统将受影响的已确认者置为「待重新确认」，并通知这些用户和此前待重新确认且仍在名单中的用户<br/>3. 取消时，系统将活动状态置为「已取消」，把该活动下所有报名状态统一置为「活动已取消」，并向已确认、待确认、候补及待重新确认的用户发送取消通知<br/>4. 系统根据参与情况更新名单与剩余名额；活动取消后名额不再更新，也不再接受新的申请与候补 |
+| 异常流程 | 3a. 变更导致人数不足，提示发起者判断是否成行（US-13）<br/>3b. 超时未重新确认，从名单中移除<br/>3c. 活动已取消时，用户尝试申请、候补或确认，系统拒绝并提示「活动已取消」<br/>4a. 取消的活动按 [UC-09](#uc-09) 从普通招募列表移除，但详情页与个人报名记录仍可查看 |
+| 后置条件 | 名单反映真实安排；相关方收到通知；取消的活动数据完整保留，可查不可报名 |
+
+**取消为软取消**
+
+| 项 | 规则 |
+|---|---|
+| 活动状态 | 置为「已取消」，从普通招募列表移除（按 [UC-09](#uc-09)） |
+| 详情页 | 保留，顶部标注「已取消」 |
+| 报名状态 | 该活动下所有报名统一置为「活动已取消」，不再区分已确认 / 待确认 / 候补 |
+| 数据 | 不删除任何报名与投票记录，个人活动记录中仍可查看 |
+| 后续操作 | 不可再申请、候补或确认；如需重新组织，须新建活动 |
+| 通知 | 向已确认、待确认、候补及待重新确认的用户发送取消通知 |
 
 活动开始前取消时，本场活动不计失约或履约。已退出或待重新确认的人在开始时不进入结算名单。活动开始后，投票资格、结算名单及自动结束时间按开始时确定的信息执行。发起者要提前终止进行中的活动时，按 [UC-12](#uc-12) 操作。
 
@@ -267,8 +304,8 @@
 | 参与者 | 次：运营管理员 |
 | 前置条件 | 存在已发布活动 |
 | 触发事件 | 活动达到预定时间，或活动名额发生变化 |
-| 基本流程 | 1. 系统根据活动时间和报名情况检查是否满足下架条件，满员按 [UC-03](#uc-03) 中已预留和已确认的名额计算，同一个申请只占一个名额<br/>2. 满足条件时，更新活动状态并从普通招募列表移除<br/>3. 系统记录下架原因，供运营管理员查阅 |
-| 异常流程 | 满员后退出是否恢复招募、过期的判定时点及进行中的列表展示见[待决项](#open-questions) |
+| 基本流程 | 1. 系统根据活动时间和报名情况检查是否满足下架条件，满员按 [UC-03](#uc-03) 中已预留和已确认的名额计算，同一个申请只占一个名额<br/>2. 活动开始前 5 分钟名单锁定后，名额不再变动，此后不因退出或补位改变满员判定<br/>3. 满足条件时，更新活动状态并从普通招募列表移除<br/>4. 系统记录下架原因，供运营管理员查阅 |
+| 异常流程 | 满员后退出是否恢复招募、过期的判定时点及进行中的列表展示见[待决项](#open-questions)<br/>开始前 5 分钟锁定后，名额变化不再触发下架状态的变更 |
 | 后置条件 | 列表只展示有效信息 |
 
 下架仅影响普通招募列表。结算名单内的用户仍可通过自己的活动记录进入已下架活动，在活动进行中按 [UC-12](#uc-12) 发起失约投票或投票。
@@ -410,43 +447,56 @@
 
 <a name="traceability-matrix"></a>
 
-### 7.1 追溯矩阵（v0）
+### 7.1 追溯矩阵（v1）
 
-本表覆盖 25 条功能需求和 4 条非功能需求。需求编号链接到对应 GitHub Issue 或本地用户故事，用例编号链接到用例描述。失约变更的验收口径见[验收说明](#acceptance)。需求来源及原文入口见[证据索引](证据索引.md)。
+本表覆盖 25 条功能需求和 4 条非功能需求，形成**需求 → 用例 → 模型元素**的全链路。需求编号链接到对应 GitHub Issue 或本地用户故事，用例编号链接到用例描述。失约变更的验收口径见[验收说明](#acceptance)。需求来源及原文入口见[证据索引](证据索引.md)。
 
-| 需求 | 用例 | 测试用例 | 证据 |
-|---|---|---|---|
-| [US-01](https://github.com/regretofice/Ask.Match/issues/19) | [UC-02](#uc-02) | — | EV-S05-Q03、EV-S09-Q12、EV-S11-Q03 |
-| [US-02](https://github.com/regretofice/Ask.Match/issues/20) | [UC-01](#uc-01) | — | EV-S06-Q12、EV-S09-Q02、EV-S10-Q11 |
-| [US-03](https://github.com/regretofice/Ask.Match/issues/21) | [UC-03](#uc-03)、[UC-06](#uc-06) | — | EV-S01-Q09、EV-S09-Q09、EV-S03-Q09；失约次数由团队确定 |
-| [US-04](https://github.com/regretofice/Ask.Match/issues/22) | [UC-02](#uc-02) | — | EV-S11-Q03、EV-S10-Q01 为方向性证据，筛选需求待验证 |
-| [US-05](https://github.com/regretofice/Ask.Match/issues/9) | [UC-01](#uc-01) | — | EV-S01-Q04、EV-S04-Q11、EV-S06-Q04 |
-| [US-06](https://github.com/regretofice/Ask.Match/issues/11) | [UC-04](#uc-04)、[UC-05](#uc-05) | — | EV-S06-Q04、EV-S07-Q08、EV-S08-Q08 |
-| [US-07](https://github.com/regretofice/Ask.Match/issues/12) | [UC-02](#uc-02)、[UC-03](#uc-03) | — | EV-S01-Q07、EV-S05-Q07、EV-S09-Q07 |
-| [US-08](https://github.com/regretofice/Ask.Match/issues/28) | [UC-02](#uc-02)、[UC-03](#uc-03)、[UC-04](#uc-04) | — | EV-S05-Q07、EV-S06-Q07、EV-S09-Q07、EV-S01-S04-归纳2 |
-| [US-09](https://github.com/regretofice/Ask.Match/issues/29) | [UC-03](#uc-03) | — | EV-S06-补充-S02、EV-S01-Q08 |
-| [US-10](https://github.com/regretofice/Ask.Match/issues/30) | [UC-03](#uc-03) | — | EV-S06-补充-S02、EV-S09-Q08 |
-| [US-11](https://github.com/regretofice/Ask.Match/issues/31) | [UC-02](#uc-02)、[UC-03](#uc-03) | — | EV-S05-补充、EV-S09-补充 |
-| [US-12](https://github.com/regretofice/Ask.Match/issues/8) | [UC-04](#uc-04) | — | EV-S01-Q08、EV-S09-Q08 |
-| [US-13](https://github.com/regretofice/Ask.Match/issues/10) | [UC-04](#uc-04) | — | EV-S05-Q08、EV-S09-Q08 |
-| [US-14](https://github.com/regretofice/Ask.Match/issues/14) | [UC-04](#uc-04)、[UC-05](#uc-05) | — | EV-S06-Q04、EV-S08-Q08、EV-S04-Q08 |
-| [US-15](https://github.com/regretofice/Ask.Match/issues/24) | [UC-02](#uc-02)、[UC-03](#uc-03)、[UC-05](#uc-05) | — | EV-S05-Q10、EV-S05-Q11、EV-S07-Q11、EV-S08-Q10 |
-| [US-16](https://github.com/regretofice/Ask.Match/issues/25) | [UC-05](#uc-05) | — | EV-S05-补充、[EV-S06-补充](../调研报告/有问必搭_调研回答整理_S05-S09.md#s06-线上会议受访者) |
-| [US-17](https://github.com/regretofice/Ask.Match/issues/26) | [UC-05](#uc-05) | — | EV-S06-Q04、[EV-S08-Q07](../调研报告/有问必搭_调研回答整理_S05-S09.md#s08-线上会议受访者) |
-| [US-18](https://github.com/regretofice/Ask.Match/issues/16) | [UC-06](#uc-06) | — | EV-S03-Q09、EV-S09-Q09、[EV-S08-Q09](../调研报告/有问必搭_调研回答整理_S05-S09.md#s08-线上会议受访者)；强制展示例外由团队确定 |
-| [US-19](https://github.com/regretofice/Ask.Match/issues/17) | [UC-06](#uc-06) | — | EV-S05-Q06、EV-S05-Q09、EV-S06-Q09、EV-S07-Q12 |
-| [US-20](https://github.com/regretofice/Ask.Match/issues/13) | [UC-07](#uc-07) | — | EV-S12-Q03、EV-S12-Q11，方向性佐证 |
-| [US-21](https://github.com/regretofice/Ask.Match/issues/23) | [UC-08](#uc-08) | — | EV-O01-Q1，统一身份认证由团队选定 |
-| [US-22](https://github.com/regretofice/Ask.Match/issues/15) | [UC-03](#uc-03)、[UC-09](#uc-09) | — | EV-O01-Q3 |
-| [US-23](https://github.com/regretofice/Ask.Match/issues/27) | [UC-10](#uc-10)、[UC-11](#uc-11) | — | EV-O01-Q2 |
-| [US-24](https://github.com/regretofice/Ask.Match/issues/18) | [UC-11](#uc-11) | — | EV-O01-Q3 |
-| [US-25](用户故事清单.md#us-25-rules)（[Issue #45](https://github.com/regretofice/Ask.Match/issues/45)） | [UC-12](#uc-12)、[UC-02](#uc-02)、[UC-03](#uc-03)、[UC-04](#uc-04)、[UC-06](#uc-06)、[UC-09](#uc-09) | — | [团队决策记录：活动失约投票、履约抵消与展示](证据索引.md#decision-activity-no-show) |
-| [NFR-01](https://github.com/regretofice/Ask.Match/issues/33) | [UC-02](#uc-02)、[UC-03](#uc-03) | — | EV-S06-补充-S02，性能指标由团队设定 |
-| [NFR-02](https://github.com/regretofice/Ask.Match/issues/34) | [UC-02](#uc-02)、[UC-03](#uc-03)、[UC-06](#uc-06)、[UC-08](#uc-08)、[UC-11](#uc-11) | — | EV-S03-Q09、EV-S09-Q09、EV-O01-Q1，安全措施及失约次数可见规则由团队设定 |
-| [NFR-03](https://github.com/regretofice/Ask.Match/issues/35) | [UC-01](#uc-01)、[UC-02](#uc-02)、[UC-03](#uc-03)、[UC-08](#uc-08)、[UC-10](#uc-10) | — | EV-S05-Q10，重试与草稿恢复规则由团队设定 |
-| [NFR-04](https://github.com/regretofice/Ask.Match/issues/36) | [UC-04](#uc-04)、[UC-05](#uc-05) | — | EV-S06-Q04、[EV-S08-Q07](../调研报告/有问必搭_调研回答整理_S05-S09.md#s08-线上会议受访者)，时限由团队设定 |
+**模型元素写法**：类与操作用 `类.操作()`（取自 [`models/class-diagram.mmd`](../../models/class-diagram.mmd)）；状态用 `报名状态：xx` 或 `活动状态：xx`（取自 `state-application.mmd`、`state-activity.mmd`）；顺序图用 `seq-ucXX`（取自 `models/sequence-ucXX.mmd`）。
+
+| 需求 | 用例 | 模型元素 | 测试用例 | 证据 |
+|---|---|---|---|---|
+| [US-01](https://github.com/regretofice/Ask.Match/issues/19) | [UC-02](#uc-02) | `Activity.查找活动或同伴()` | — | EV-S05-Q03、EV-S09-Q12、EV-S11-Q03 |
+| [US-02](https://github.com/regretofice/Ask.Match/issues/20) | [UC-01](#uc-01) | `Activity.发布活动()` | — | EV-S06-Q12、EV-S09-Q02、EV-S10-Q11 |
+| [US-03](https://github.com/regretofice/Ask.Match/issues/21) | [UC-03](#uc-03)、[UC-06](#uc-06) | `Application.审批申请()`、`User.查看资料()` | — | EV-S01-Q09、EV-S09-Q09、EV-S03-Q09；失约次数由团队确定 |
+| [US-04](https://github.com/regretofice/Ask.Match/issues/22) | [UC-02](#uc-02) | `Activity.查找活动或同伴()` | — | EV-S11-Q03、EV-S10-Q01 为方向性证据，筛选需求待验证 |
+| [US-05](https://github.com/regretofice/Ask.Match/issues/9) | [UC-01](#uc-01) | `Activity（时间和地点）` | — | EV-S01-Q04、EV-S04-Q11、EV-S06-Q04 |
+| [US-06](https://github.com/regretofice/Ask.Match/issues/11) | [UC-04](#uc-04)、[UC-05](#uc-05) | `Activity.变更或取消活动()`、`Notification.发送通知()`、报名状态：待重新确认 | — | EV-S06-Q04、EV-S07-Q08、EV-S08-Q08 |
+| [US-07](https://github.com/regretofice/Ask.Match/issues/12) | [UC-02](#uc-02)、[UC-03](#uc-03) | `Application（报名状态）` | — | EV-S01-Q07、EV-S05-Q07、EV-S09-Q07 |
+| [US-08](https://github.com/regretofice/Ask.Match/issues/28) | [UC-02](#uc-02)、[UC-03](#uc-03)、[UC-04](#uc-04) | `Application（报名状态）`、报名状态：已提交/已接受/已确认、`seq-uc02` | — | EV-S05-Q07、EV-S06-Q07、EV-S09-Q07、EV-S01-S04-归纳2 |
+| [US-09](https://github.com/regretofice/Ask.Match/issues/29) | [UC-03](#uc-03) | `Application.递补名额()`、报名状态：候补中 | — | EV-S06-补充-S02、EV-S01-Q08 |
+| [US-10](https://github.com/regretofice/Ask.Match/issues/30) | [UC-03](#uc-03) | `Application.递补名额()`、报名状态：待确认补位 | — | EV-S06-补充-S02、EV-S09-Q08 |
+| [US-11](https://github.com/regretofice/Ask.Match/issues/31) | [UC-02](#uc-02)、[UC-03](#uc-03) | **—（类图缺屏蔽关系，待补）** | — | EV-S05-补充、EV-S09-补充 |
+| [US-12](https://github.com/regretofice/Ask.Match/issues/8) | [UC-04](#uc-04) | `Application.确认或退出()`、报名状态：已退出、`seq-uc04` | — | EV-S01-Q08、EV-S09-Q08 |
+| [US-13](https://github.com/regretofice/Ask.Match/issues/10) | [UC-04](#uc-04) | `Activity（人数上限）`、`Application（报名状态）` | — | EV-S05-Q08、EV-S09-Q08 |
+| [US-14](https://github.com/regretofice/Ask.Match/issues/14) | [UC-04](#uc-04)、[UC-05](#uc-05) | `Activity.变更或取消活动()`、活动状态：已取消、`seq-uc04` | — | EV-S06-Q04、EV-S08-Q08、EV-S04-Q08 |
+| [US-15](https://github.com/regretofice/Ask.Match/issues/24) | [UC-02](#uc-02)、[UC-03](#uc-03)、[UC-05](#uc-05) | `Notification（送达状态）` | — | EV-S05-Q10、EV-S05-Q11、EV-S07-Q11、EV-S08-Q10 |
+| [US-16](https://github.com/regretofice/Ask.Match/issues/25) | [UC-05](#uc-05) | **—（类图缺邀请/婉拒，待补）** | — | EV-S05-补充、[EV-S06-补充](../调研报告/有问必搭_调研回答整理_S05-S09.md#s06-线上会议受访者) |
+| [US-17](https://github.com/regretofice/Ask.Match/issues/26) | [UC-05](#uc-05) | `Notification.发送通知()`、`PushService.发送推送()` | — | EV-S06-Q04、[EV-S08-Q07](../调研报告/有问必搭_调研回答整理_S05-S09.md#s08-线上会议受访者) |
+| [US-18](https://github.com/regretofice/Ask.Match/issues/16) | [UC-06](#uc-06) | `User.设置资料可见范围()` | — | EV-S03-Q09、EV-S09-Q09、[EV-S08-Q09](../调研报告/有问必搭_调研回答整理_S05-S09.md#s08-线上会议受访者)；强制展示例外由团队确定 |
+| [US-19](https://github.com/regretofice/Ask.Match/issues/17) | [UC-06](#uc-06) | **—（类图缺关系线，待补）** | — | EV-S05-Q06、EV-S05-Q09、EV-S06-Q09、EV-S07-Q12 |
+| [US-20](https://github.com/regretofice/Ask.Match/issues/13) | [UC-07](#uc-07) | `Activity.查找活动或同伴()` | — | EV-S12-Q03、EV-S12-Q11，方向性佐证 |
+| [US-21](https://github.com/regretofice/Ask.Match/issues/23) | [UC-08](#uc-08) | `User.管理账号()`、`CampusSSO.核验学生身份()`、`seq-uc08` | — | EV-O01-Q1，统一身份认证由团队选定 |
+| [US-22](https://github.com/regretofice/Ask.Match/issues/15) | [UC-03](#uc-03)、[UC-09](#uc-09) | `Activity.下架活动()` | — | EV-O01-Q3 |
+| [US-23](https://github.com/regretofice/Ask.Match/issues/27) | [UC-10](#uc-10)、[UC-11](#uc-11) | `Report.提交举报()` | — | EV-O01-Q2 |
+| [US-24](https://github.com/regretofice/Ask.Match/issues/18) | [UC-11](#uc-11) | `User（运营权限）`、`Report.核实与处置()` | — | EV-O01-Q3 |
+| [US-25](用户故事清单.md#us-25-rules)（[Issue #45](https://github.com/regretofice/Ask.Match/issues/45)） | [UC-12](#uc-12)、[UC-02](#uc-02)、[UC-03](#uc-03)、[UC-04](#uc-04)、[UC-06](#uc-06)、[UC-09](#uc-09) | `ActivitySettlement`、`NoShowVote.判定失约()`、`User.抵消失约()`、活动状态：已结束 | — | [团队决策记录：活动失约投票、履约抵消与展示](证据索引.md#decision-activity-no-show) |
+| [NFR-01](https://github.com/regretofice/Ask.Match/issues/33) | [UC-02](#uc-02)、[UC-03](#uc-03) | `Application（名额）`、`seq-uc03` | — | EV-S06-补充-S02，性能指标由团队设定 |
+| [NFR-02](https://github.com/regretofice/Ask.Match/issues/34) | [UC-02](#uc-02)、[UC-03](#uc-03)、[UC-06](#uc-06)、[UC-08](#uc-08)、[UC-11](#uc-11) | `User（资料可见范围）`、`CampusSSO.核验学生身份()` | — | EV-S03-Q09、EV-S09-Q09、EV-O01-Q1，安全措施及失约次数可见规则由团队设定 |
+| [NFR-03](https://github.com/regretofice/Ask.Match/issues/35) | [UC-01](#uc-01)、[UC-02](#uc-02)、[UC-03](#uc-03)、[UC-08](#uc-08)、[UC-10](#uc-10) | `Application（报名状态）`、`seq-uc02` | — | EV-S05-Q10，重试与草稿恢复规则由团队设定 |
+| [NFR-04](https://github.com/regretofice/Ask.Match/issues/36) | [UC-04](#uc-04)、[UC-05](#uc-05) | `Notification（送达状态）`、`PushService.发送推送()` | — | EV-S06-Q04、[EV-S08-Q07](../调研报告/有问必搭_调研回答整理_S05-S09.md#s08-线上会议受访者)，时限由团队设定 |
 
 测试用例列在测试设计阶段补入 `TC-xx` 编号。
+
+**模型覆盖缺口（3 条）**
+
+| 需求 | 缺什么 | 处理建议 |
+|---|---|---|
+| US-11 名单冲突提示 | 类图无「屏蔽关系」 | 补 `Block` 类，或在 `User` 上增加屏蔽列表属性 |
+| US-16 婉拒而不拉黑 | 类图无「邀请」概念，当前由通知承载 | 补 `Invitation` 类，或明确由 `Notification` 承担并在此注明 |
+| US-19 关系线 | 类图无「共同好友/同社团」 | 补 `Relation` 类，或标为待验证、暂不进模型 |
+
+> 这三条是反向检查（需求 → 模型）发现的：26 条有模型支撑，3 条没有。
+> 按第 5 课要求「需求→用例→模型全链路可追溯」，需在模型定稿前补类或标注例外。
 
 <a name="acceptance"></a>
 
@@ -510,7 +560,7 @@
 1. 运营管理员：争取 1 位真实运营过的人复核（现仅 O01 设想）。
 2. 候补时限、已读形式、黑名单提醒范围：三处回答不一致，需复核。
 3. S10–S12：非标准访谈，需回访核对。
-4. 名额与下架：[审批](#uc-03)与[自动下架](#uc-09)采用同一名额口径。待确认已接受未确认、待重新确认的名额保留时限，满员后的候补入口，以及各活动阶段在列表中的展示。
+4. 名额与下架：[审批](#uc-03)与[自动下架](#uc-09)采用同一名额口径。名额保留时限与 5 分钟锁定规则**已定**（见[确认时限参数](#confirm-window)及[评审记录](评审记录.md)）；仍待确认：满员后的候补入口、各活动阶段在列表中的展示。
 5. 取消与通知：[UC-04](#uc-04) 已纳入取消通知。取消后各类报名状态的处理、NFR-04 的两小时窗口以旧时间还是新时间为准、推送重试条件，待结合 [NFR-04 Issue](https://github.com/regretofice/Ask.Match/issues/36)评审确认。
 6. 关系线：[UC-06](#uc-06) 涉及共同好友、同班或同社团。信息从何处取得、可以向谁展示，均待确认。若由校内业务系统提供且确认接入，再补充对应的外部接口和参与者。
 
@@ -543,6 +593,7 @@
 | 2026-11-27 | v0.6 | 重绘 UML 用例图并标明外部系统，补齐 29 条需求的追溯关系和跳转链接，统一报名状态与名额规则，补充场景验收示例及非功能需求验收条件 | PR #38、#40 | 马锦浩 |
 | 2026-12-01 | **v1.0** | 首轮评审通过，定为需求基线；变更记录表新增「关联 Issue/PR」列，补建需求变更通道（模板 + 流程） | PR #43 | 农国达 |
 | 2026-12-02 | **v1.1** | 新增 UC-12 活动失约投票与履约抵消，更新报名和资料页的失约次数展示。同步用例图、US-25、追溯矩阵及验收场景 | 待回填 | 马锦浩 |
+| 2026-12-08 | **v1.1（定稿）** | 落实 12-08 评审结论：新增「确认时限参数」表与判定式（默认 24h、0.5h～7 天、开始前 1h 压到 30min、开始前 5min 锁定名单）；候补超时自动顺延且不计失约；活动取消改为软取消；UC-09 补 5 分钟锁定后的名额固化 | PR #53 | 农国达 |
 
 > v0.1–v0.5 在 SRS 首次合并前连续迭代，当时没有变更单，只在 PR 里说明。
 > 这正是「需求变更流程」要解决的问题，见[变更流程](变更流程.md)第五节。
