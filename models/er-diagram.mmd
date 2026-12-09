@@ -1,0 +1,189 @@
+%% 数据库 ER 草案，依据 SRS v1.1 与 class-diagram-detailed.mmd。
+%% 复合主键、复合外键和状态约束详见 doc/设计/数据库设计草稿.md。
+erDiagram
+    direction LR
+    accTitle: 有问必搭数据库 ER 图草案
+    accDescr: 展示账户、活动报名、结算投票和运营记录。报名与表态使用联合键约束。
+
+    ACCOUNT {
+        id account_id PK
+        text login_name UK
+        text student_id_hash UK
+        text password_hash
+        int failed_login_attempts
+        datetime locked_until
+        datetime closed_at
+    }
+    APP_USER {
+        id user_id PK
+        id account_id FK,UK
+        bool is_operator
+        int current_no_show_count
+        int fulfillment_progress
+    }
+    PROFILE {
+        id user_id PK,FK
+        text nickname
+        enum nickname_visibility
+    }
+    PROFILE_FIELD {
+        id user_id PK,FK
+        code field_code PK
+        text field_value
+        enum visibility
+    }
+    SESSION {
+        id session_id PK
+        id account_id FK
+        datetime expires_at
+        datetime invalidated_at
+    }
+
+    ACTIVITY {
+        id activity_id PK
+        id organizer_user_id FK
+        enum kind
+        enum activity_type
+        datetime starts_at
+        text location
+        int capacity
+        bool share_cost
+        enum status
+        int confirmation_window_minutes
+        datetime roster_locked_at
+        enum unlisting_reason
+    }
+    APPLICATION {
+        id application_id PK
+        id activity_id FK "与 user_id 联合唯一"
+        id user_id FK
+        enum status
+        datetime submitted_at
+        datetime confirmation_deadline
+        bool was_confirmed_at_lock
+        text withdrawal_reason
+    }
+    WAITLIST_OFFER {
+        id offer_id PK
+        id application_id FK
+        int arrangement_version
+        datetime deadline
+        enum status
+    }
+    ACTIVITY_CHANGE {
+        id change_id PK
+        id activity_id FK "与 version 联合唯一"
+        int version
+        enum kind
+        datetime recorded_at
+        datetime previous_start
+        datetime new_start
+        text previous_location
+        text new_location
+    }
+
+    ACTIVITY_SETTLEMENT {
+        id activity_id PK,FK
+        datetime opened_at
+        datetime settled_at
+    }
+    SETTLEMENT_MEMBER {
+        id activity_id PK,FK
+        id user_id PK,FK
+        enum outcome
+    }
+    NO_SHOW_VOTE {
+        id activity_id PK,FK
+        id target_user_id PK,FK
+        id initiator_user_id FK
+        datetime opened_at
+        enum status
+    }
+    BALLOT {
+        id activity_id PK,FK
+        id target_user_id PK,FK
+        id voter_user_id PK,FK
+        enum choice
+        datetime cast_at
+    }
+
+    BLOCK {
+        id blocker_user_id PK,FK
+        id blocked_user_id PK,FK
+    }
+    INVITATION {
+        id invitation_id PK
+        id sender_user_id FK
+        id recipient_user_id FK
+        enum status
+    }
+    NOTIFICATION {
+        id notification_id PK
+        id recipient_user_id FK
+        id activity_id FK
+        id application_id FK
+        id offer_id FK
+        id change_id FK
+        id invitation_id FK
+        id report_id FK
+        enum event
+        datetime created_at
+        enum inbox_status
+        enum push_status
+    }
+    REPORT {
+        id report_id PK
+        id reporter_user_id FK
+        id target_user_id FK
+        id activity_id FK
+        enum category
+        text description
+        enum status
+        enum disposition
+        text appeal_reason
+        enum appeal_status
+    }
+    AUDIT_ENTRY {
+        id audit_entry_id PK
+        id actor_user_id FK
+        text operation
+        text target_reference
+        datetime occurred_at
+        enum result
+    }
+
+    ACCOUNT ||..o| APP_USER : 绑定
+    ACCOUNT ||..o{ SESSION : 签发
+    APP_USER ||--|| PROFILE : 拥有
+    PROFILE ||--o{ PROFILE_FIELD : 配置
+
+    APP_USER ||..o{ ACTIVITY : 发起
+    APP_USER ||..o{ APPLICATION : 申请
+    ACTIVITY ||..o{ APPLICATION : 接收报名
+    APPLICATION ||..o{ WAITLIST_OFFER : 记录补位邀请
+    ACTIVITY ||..o{ ACTIVITY_CHANGE : 记录变更
+
+    ACTIVITY ||--o| ACTIVITY_SETTLEMENT : 生成结算
+    ACTIVITY_SETTLEMENT ||--|{ SETTLEMENT_MEMBER : 固定名单
+    APP_USER ||--o{ SETTLEMENT_MEMBER : 参与结算
+    SETTLEMENT_MEMBER ||..o{ NO_SHOW_VOTE : 发起投票
+    SETTLEMENT_MEMBER ||--o| NO_SHOW_VOTE : 成为本场投票对象
+    NO_SHOW_VOTE ||--o{ BALLOT : 收集表态
+    SETTLEMENT_MEMBER ||--o{ BALLOT : 提交表态
+
+    APP_USER ||--o{ BLOCK : 设置屏蔽
+    APP_USER ||--o{ BLOCK : 被屏蔽
+    APP_USER ||..o{ INVITATION : 发出邀请
+    APP_USER ||..o{ INVITATION : 收到邀请
+    APP_USER ||..o{ NOTIFICATION : 接收通知
+    ACTIVITY |o..o{ NOTIFICATION : 关联活动
+    APPLICATION |o..o{ NOTIFICATION : 关联报名
+    WAITLIST_OFFER |o..o{ NOTIFICATION : 关联补位
+    ACTIVITY_CHANGE |o..o{ NOTIFICATION : 关联变更
+    INVITATION |o..o{ NOTIFICATION : 关联邀请
+    REPORT |o..o{ NOTIFICATION : 关联举报
+
+    APP_USER ||..o{ REPORT : 提交举报
+    APP_USER |o..o{ REPORT : 涉及用户
+    ACTIVITY |o..o{ REPORT : 涉及活动
+    APP_USER ||..o{ AUDIT_ENTRY : 执行操作
