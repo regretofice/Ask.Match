@@ -1,3 +1,5 @@
+%% UC-02 浏览活动并申请
+%% 依据 SRS v1.1（PR #53）的 UC-02、UC-03 名单锁定规则、NFR-01、NFR-02、NFR-03。
 sequenceDiagram
     autonumber
     actor Student as 参与者
@@ -7,49 +9,54 @@ sequenceDiagram
     actor Organizer as 发起者
 
     Note over Student,Activity: 前置条件：参与者已登录平台账号
+
     opt 从活动列表进入
-        Student->>Activity: 浏览活动并按类型、时间、地点或费用筛选
-        Activity-->>Student: 返回符合条件的活动及剩余名额
+        Student->>Activity: 浏览活动，按类型、时间、地点或费用筛选
+        Activity-->>Student: 返回匹配活动及剩余名额
     end
+
     Student->>Activity: 从列表或分享链接打开活动详情
-    Activity-->>Student: 返回时间、地点、人数、剩余名额和是否 AA
-    Activity-->>Student: 显示发起者和已确认参与者各自的当前失约次数
-    Note over Student,Activity: 按资料可见规则展示。确认前响应不含联系方式；失约次数不开放投票明细或抵消进度
+    Activity-->>Student: 返回时间、地点、人数、剩余名额、是否 AA<br/>以及发起者和已确认参与者各自的当前失约次数
+    Note over Student,Activity: 按资料可见规则展示<br/>确认前不返回联系方式<br/>失约次数不公开投票明细或抵消进度
 
     alt 查看详情时名额已满
-        Activity-->>Student: 提示候补，后续见UC-03
+        Activity-->>Student: 候补开放时提示候补，后续见 UC-03
     else 有剩余名额
-        opt 参与者决定申请
+        opt 【申请】参与者决定申请
             Student->>Activity: 提交申请
             Note over Student,Activity: US-11 名单冲突提示范围待评审
+
             opt 提交时会话过期
                 Activity-->>Student: 提示重新登录
                 opt 重新登录成功
-                    Activity-->>Student: 恢复本次已填写的申请内容
+                    Activity-->>Student: 恢复已填写的申请内容
                     Student->>Activity: 重新提交申请
                 end
             end
+
             opt 收到有效会话下的申请
-                Activity->>Application: 核对该参与者在本活动的申请
-                alt 已保存过同一申请
-                    Application-->>Activity: 返回原记录的当前状态
-                    Activity-->>Student: 显示当前状态，保留原申请
-                else 首次保存申请
-                    Activity->>Application: 创建一条报名记录，状态为已提交
-                    Application-->>Activity: 申请已保存
-                    Activity->>Notification: 为发起者生成新申请通知
-                    Notification->>Organizer: 通知有新申请待处理
-                    alt 提交响应正常到达
-                        Activity-->>Student: 显示已提交，提示尚未确认
-                    else 申请已保存但断网导致响应丢失
-                        Student->>Activity: 联网后重试同一申请
-                        Activity->>Application: 查询原申请
-                        Application-->>Activity: 返回原申请的当前状态，包括已经完成的审批
-                        Activity-->>Student: 显示最新状态
-                        Note over Activity,Application: NFR-03：系统始终只保留一条申请记录
+                Activity->>Application: 按活动和申请人查找原报名；仅在名单锁定前创建新报名
+                alt 名单已锁定且没有原报名
+                    Application-->>Activity: 返回禁止新增申请
+                    Activity-->>Student: 提示名单已锁定，申请未创建
+                else 有原报名或首次创建成功
+                    Application-->>Activity: 返回报名及当前状态，标明是否首次保存
+                    opt 首次保存，状态为「已提交」
+                        Activity->>Notification: 生成新申请通知
+                        Notification->>Organizer: 通知发起者有新申请待处理
+                    end
+                    alt 响应送达
+                        Activity-->>Student: 显示当前状态（「已提交」时提示尚未确认）
+                    else 【申请】报名已保存，响应因断网丢失
+                        Student->>Activity: 恢复联网后重试同一申请
+                        Activity->>Application: 按活动和申请人查询原报名
+                        Application-->>Activity: 返回原报名的当前状态（可能已审批）
+                        Activity-->>Student: 显示原报名的最新状态
+                        Note over Activity,Application: NFR-03：重试不新建报名，不重复发送新申请通知
                     end
                 end
             end
         end
     end
-    Note over Student,Activity: NFR-01：在记录测试环境的条件下，同一活动剩 10 个名额，200 人并发提交时至少 95% 的请求在 2 秒内返回
+
+    Note over Student,Activity: NFR-01：记录测试环境条件<br/>同一活动剩 10 个名额，200 人并发提交<br/>至少 95% 的请求在 2 秒内返回
