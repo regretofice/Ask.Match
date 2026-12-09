@@ -1,10 +1,10 @@
 %% 依据 SRS v1.1 和第 04 课类图要求。按用例列出相关类。
 %% UC-01 发布活动 — Activity、User
-%% UC-02 浏览活动并申请 — Activity、Application、User
-%% UC-03 审批申请并管理名额 — Activity、Application、User
+%% UC-02 浏览活动并申请 — Activity、Application、User、Block（US-11）
+%% UC-03 审批申请并管理名额 — Activity、Application、User、Block（US-11）
 %% UC-04 变更活动或退出 — Activity、Application、Notification
-%% UC-05 发送消息与提醒 — Notification、User、PushService
-%% UC-06 查看资料与管理可见范围 — User
+%% UC-05 发送消息与提醒 — Notification、Invitation（US-16）、User、PushService
+%% UC-06 查看资料与管理可见范围 — User、Relation（US-19，待验证）
 %% UC-07 查找临时同伴 — Activity、User
 %% UC-08 管理账户 — User、CampusSSO
 %% UC-09 自动下架活动 — Activity、Application
@@ -55,6 +55,20 @@ classDiagram
         发送通知()
     }
 
+    class Block["屏蔽关系"] {
+        findRosterConflicts()
+    }
+
+    class Invitation["邀请"] {
+        邀请状态
+        decline()
+    }
+
+    class Relation["关系线（待验证）"] {
+        <<value object>>
+        关系类型
+    }
+
     class Report["违规举报"] {
         举报内容
         处理状态
@@ -94,6 +108,13 @@ classDiagram
     Activity "1" *-- "0..*" Application : 报名记录
     Activity "0..1" -- "0..*" Notification : 关联活动
     User "1" -- "0..*" Notification : 接收
+    User "1" -- "0..*" Block : 设置屏蔽
+    User "1" -- "0..*" Block : 被屏蔽
+    Activity ..> Block : 检查名单冲突
+    User "1" -- "0..*" Invitation : 发出
+    User "1" -- "0..*" Invitation : 收到
+    Invitation ..> Notification : 婉拒时通知邀请方
+    User ..> Relation : 查看关系线
     User "1" -- "0..*" Report : 举报
     Activity "0..1" -- "0..*" Report : 涉及活动
     Activity "1" *-- "0..1" ActivitySettlement : 本场结算
@@ -101,3 +122,7 @@ classDiagram
     User "1" -- "0..*" NoShowVote : 被投票
     User ..> CampusSSO : 注册和找回密码
     Notification ..> PushService : 推送通知
+
+    note for Block "US-11：发现名单冲突时提示，提示对象待确认。"
+    note for Invitation "US-16：婉拒发送「暂不参加」，不改变屏蔽关系。"
+    note for Relation "US-19：共同好友、同班、同社团。数据来源及可见范围待验证。"

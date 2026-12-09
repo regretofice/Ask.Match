@@ -1,10 +1,10 @@
 %% 依据 doc/需求/SRS.md v1.1。模型元素按 Class.operation() 引用。
 %% UC-01 Activity.publish()、Activity.commonAvailableSlots()
-%% UC-02 Activity.search()、Activity.submitApplication()、Profile.viewFor()、Notification.createFor()
-%% UC-03 Application.accept()、Application.reject()、Application.confirm()、Activity.remainingSlots()、Activity.advanceWaitlist()
+%% UC-02 Activity.search()、Activity.submitApplication()、Profile.viewFor()、Notification.createFor()、Block.findRosterConflicts()（US-11）
+%% UC-03 Application.accept()、Application.reject()、Application.confirm()、Activity.remainingSlots()、Activity.advanceWaitlist()、Block.findRosterConflicts()（US-11）
 %% UC-04 Activity.changeSchedule()、Activity.cancel()、ActivityChange、Application.requireReconfirmation()、Application.withdraw()
-%% UC-05 Notification.createFor()、Notification.retryPush()、PushService.send()
-%% UC-06 Profile.viewFor()、Profile.updateVisibility()、Profile.relationshipWith()
+%% UC-05 Notification.createFor()、Notification.retryPush()、PushService.send()、Invitation.decline()（US-16）
+%% UC-06 Profile.viewFor()、Profile.updateVisibility()、Profile.relationshipWith()、Relation（US-19，待验证）
 %% UC-07 Activity.findTemporaryMatches()、Activity.kind
 %% UC-08 Account.register()、Account.signIn()、Account.changePassword()、Account.resetPassword()、Account.close()、Session、CampusSSO
 %% UC-09 Activity.unlistIfEligible()、Activity.remainingSlots()
@@ -32,7 +32,7 @@ classDiagram
         -ContactDetails contactDetails
         +viewFor(viewer, participationStatus)
         +updateVisibility(field, visibility)
-        +relationshipWith(viewer)
+        +relationshipWith(viewer) Relation[]
         +viewContactWithAuthorization(operator)
     }
 
@@ -116,6 +116,20 @@ classDiagram
         +retryPush()
     }
 
+    class Block["Block · 屏蔽关系"] {
+        +findRosterConflicts(viewer, activity)$ bool
+    }
+
+    class Invitation["Invitation · 邀请"] {
+        -InvitationStatus status
+        +decline(recipient)
+    }
+
+    class Relation["Relation · 关系线（待验证）"] {
+        <<value object>>
+        -RelationKind kind
+    }
+
     class PushService["PushService · 系统推送服务"] {
         <<boundary>>
         +send(notification)
@@ -184,6 +198,13 @@ classDiagram
     ActivityChange "0..1" -- "0..*" Notification : 对应变更
     User "1" -- "0..*" Notification : 接收
     Notification ..> PushService : 用户允许时推送
+    User "1" -- "0..*" Block : 设置屏蔽
+    User "1" -- "0..*" Block : 被屏蔽
+    Activity ..> Block : 检查名单冲突
+    User "1" -- "0..*" Invitation : 发出
+    User "1" -- "0..*" Invitation : 收到
+    Invitation ..> Notification : 婉拒时通知邀请方
+    Profile ..> Relation : 展示关系线
 
     User "1" -- "0..*" Report : 提交举报
     Activity "0..1" -- "0..*" Report : 涉及活动
@@ -199,6 +220,9 @@ classDiagram
 
     note for Activity "临时意向复用 Activity。\n下架后，结算名单内的成员仍可进入活动。"
     note for Profile "有权查看资料时始终展示失约次数。\n联系方式在确认参加前不下发。"
+    note for Block "US-11：有方向的用户屏蔽关系。名单冲突只作提示，提示对象待确认。"
+    note for Invitation "US-16：由受邀者婉拒，并向邀请方发送「暂不参加」。婉拒不创建屏蔽关系。"
+    note for Relation "US-19：展示共同好友、同班或同社团。数据来源、可见范围和存储方式待验证。"
     note for ActivitySettlement "开始时固定发起者与已确认参与者。\n满 24 小时自动结束，仅结算一次。\n针对发起者的投票待结算时禁止提前结束。"
     note for NoShowVote "每场活动对同一人仅发起一次。\n同意票门槛为名单人数的一半（向上取整）。\n被投票者不能给自己投票。\n每名有资格的成员只表态一次。"
 
