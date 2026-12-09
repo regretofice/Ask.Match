@@ -19,37 +19,45 @@ config:
     rankSpacing: 88
     diagramPadding: 24
 ---
-%% 龚滢蓉 · 活动状态机。发布、变更、取消和下架见 doc/需求/SRS.md 的 UC-01、UC-04、UC-09。
-%% 进行中、冻结名单及结束结算见 UC-12（#45，已合入 main 的 v1.1 待评审稿，已发布基线为 v1.0）。
-%% 模型操作见 class-diagram.mmd：Activity.publish()/changeSchedule()/cancel()/start()/unlistIfEligible()，
-%% ActivitySettlement.endEarly()/endAutomatically()。报名收到相应事件后的迁移见 state-application.mmd。
+%% 龚滢蓉 · 依据 SRS v1.1 UC-01/03/04/09/12，评审 #52，顺序图 PR #54/#55。
+%% 详细类图 class-diagram-detailed.mmd：Activity.publish()/changeSchedule()/cancel()/start()/unlistIfEligible()，
+%% ActivitySettlement.endEarly()/endAutomatically()。个人报名的变化见 state-application.mmd。
 stateDiagram-v2
-    accTitle: 活动从发布到结束
-    accDescr: 开始前可变更或取消。到约定开始时间固定结算名单。进行中可按条件提前结束或满 24 小时自动结束。公开招募下架独立于活动进程。
+    accTitle: 活动从发布、锁定名单到结束
+    accDescr: 开始前五分钟锁定报名名额，开场时确定结算名单。开始前可软取消。下架只影响普通招募列表。
 
     direction TB
-
     state "已发布（未开始）" as Scheduled
-    Scheduled : 改期或改地点时保存变更，通知受影响者重新确认
-    Scheduled : 确认人数不足时，由发起者判断是否成行
-    Scheduled : 满员或过期时从招募列表下架，仍可按期开场
+    state Scheduled {
+        [*] --> CheckTime
+        state CheckTime <<choice>>
+        state "名单未锁定" as Open
+        state "名单已锁定" as Locked
+        CheckTime --> Open : 距开始超过 5 分钟
+        CheckTime --> Locked : 已到锁定时点
+        Open --> Locked : 到达开始前 5 分钟
+        Open : 变更安排时，通知受影响者重新确认
+        Open : 满员或过期可从普通招募列表下架
+        Locked : 仅保留已确认名单，固定名额
+        Locked : 停止新增申请、候补和递补
+    }
     state "进行中" as Running
-    Running : 开始时固定结算名单，纳入发起者和已确认者
-    Running : 此后退出或标记到场，结算资格保持不变
-    Running : 已下架时，名单成员仍可从活动记录进入
-    Running : 针对发起者的投票待结算时，拒绝提前结束
+    Running : 开始时按发起者及当时已确认者建立结算名单
+    Running : 开始后退出或记录到场不改变结算资格
+    Running : 名单成员可从个人记录进入已下架活动
+    Running : 有针对发起者的未结投票时，拒绝提前结束
     state "已取消" as Cancelled
-    Cancelled : 通知相关参与者活动已取消
-    Cancelled : 本场不计失约或履约
+    Cancelled : 从普通列表移除，详情与个人记录保留
+    Cancelled : 所有报名统一置为活动已取消
+    Cancelled : 停止报名、候补和确认，本场不计失约或履约
     state "已结束" as Ended
-    Ended : 按结束前的有效投票，为每位名单成员结算
-    Ended : 结束请求同时触发或重试，仅结算一次
+    Ended : 停止收票，按有效表态和结算名单结算一次
 
-    [*] --> Scheduled : 发起者成功发布
-    Scheduled --> Cancelled : 发起者取消
-    Scheduled --> Running : 到约定开始时间
+    [*] --> Scheduled : 发布成功
+    Scheduled --> Cancelled : 发起者在开始前取消
+    Locked --> Running : 到约定开始时间
     Running --> Ended : 发起者获准提前结束
-    Running --> Ended : 约定开始后满 24 小时
+    Running --> Ended : 从约定开始起满 24 小时
     Cancelled --> [*]
     Ended --> [*]
 
@@ -60,6 +68,7 @@ stateDiagram-v2
     class Running,Ended active
     class Cancelled cancelled
 
-    %% 24 小时从约定开始时间起算；无论提前或自动结束，均按同一冻结名单结算。
-    %% UC-09 / #15：下架时记录原因并保留详情和已有报名。满员时按预留及已确认名额去重计数。
-    %% §8 待评审：过期的判定时点、满员后退出是否恢复公开招募及进行中的列表展示。
+    %% UC-09：锁定前，预留与已确认按报名去重计数；锁定后不因退出或补位重算满员。
+    %% 下架与生命周期独立。保留下架原因及详情；是否重新公开招募、过期判定时点与阶段展示仍见 SRS §8.3。
+    %% UC-04：取消保留报名与投票记录，按取消前状态通知相关人。已取消活动如需重组，须另建活动。
+    %% UC-12：取消不产生结算。进行中只走结束流程；提前结束与自动结束并发或重试也仅结算一次。
