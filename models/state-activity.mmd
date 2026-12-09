@@ -20,8 +20,8 @@ config:
     diagramPadding: 24
 ---
 %% 龚滢蓉 · 活动状态机。发布、变更、取消和下架见 doc/需求/SRS.md 的 UC-01、UC-04、UC-09。
-%% 进行中、冻结名单及结束结算见 UC-12（#45，已合入 main 的 v1.1 待评审稿，已发布基线为 v1.0）。
-%% 模型操作见 class-diagram.mmd：Activity.publish()/changeSchedule()/cancel()/start()/unlistIfEligible()，
+%% 进行中、固定结算名单及结束结算见 SRS v1.1 定稿的 UC-12（#45）。
+%% 模型操作见 class-diagram-detailed.mmd：Activity.publish()/changeSchedule()/cancel()/start()/unlistIfEligible()，
 %% ActivitySettlement.endEarly()/endAutomatically()。报名收到相应事件后的迁移见 state-application.mmd。
 stateDiagram-v2
     accTitle: 活动从发布到结束
