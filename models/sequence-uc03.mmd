@@ -1,3 +1,5 @@
+%% UC-03 审批申请并管理名额
+%% 依据 SRS v1.1（PR #53）的 UC-03、NFR-01、NFR-02；审批满员入队按报名状态图。
 sequenceDiagram
     autonumber
     actor Organizer as 发起者
@@ -7,72 +9,108 @@ sequenceDiagram
     actor Student as 申请者
     actor Waitlisted as 候补首位
 
-    opt 发起者打开申请列表
+    opt 发起者查看申请列表
         Organizer->>Activity: 查看待审批申请
-        Activity-->>Organizer: 显示申请者昵称、当前失约次数及获准展示的资料
-        Note over Organizer,Activity: 按资料可见规则展示，确认前响应不含联系方式
-        alt 发起者拒绝申请
-            Organizer->>Activity: 拒绝申请
-            Activity->>Application: 记录拒绝结果
-            Activity->>Notification: 生成审批结果通知
-            Notification->>Student: 通知申请未获接受
-        else 发起者接受申请
-            alt 单条审批
-                Organizer->>Activity: 接受一条申请
-            else 两条审批请求同时到达且只剩一个名额
-                par 审批请求 A
-                    Organizer->>Activity: 接受申请 A
-                and 审批请求 B
-                    Organizer->>Activity: 接受申请 B
-                end
-            end
-            loop 对每条接受请求检查并处理
-                critical 名额检查与预留不可分开
-                    Activity->>Activity: 检查剩余名额
-                    alt 仍有剩余名额
-                        Activity->>Application: 置为已接受，同时为该申请预留一个名额
-                        Activity-->>Organizer: 返回审批成功
-                    else 名额已满
-                        Activity-->>Organizer: 返回未能接受及剩余名额
+        Activity-->>Organizer: 显示昵称、当前失约次数及获准展示的资料
+        Note over Organizer,Activity: 按资料可见规则展示，确认前不返回联系方式
+
+        opt 【审批】发起者处理一条申请
+            Organizer->>Activity: 提交接受或拒绝决定
+            alt 拒绝
+                Activity->>Application: 记录拒绝结果
+                Activity->>Notification: 生成拒绝通知
+                Notification->>Student: 通知申请未获接受
+            else 接受
+                critical 检查名额和处理本笔申请不可分开
+                    Activity->>Application: 核对原申请状态、名单锁定状态和剩余名额
+                    alt 名单锁定前仍有剩余名额
+                        Activity->>Application: 原申请转为「已接受」，预留一个名额并计算确认截止时间
+                        Note over Activity,Application: 默认 24 小时，可设 0.5 小时至 7 天<br/>截止取申请时刻加设定时限与开始前 5 分钟中的较早者<br/>开始前 1 小时内申请再受申请后 30 分钟上限约束
+                    else 【候补】锁定前名额已满且允许该申请候补
+                        Activity->>Application: 原申请由「已提交」转为「候补中」并入队
+                    else 已锁定或名额已满且不可候补
+                        Note over Activity,Application: 本笔接受失败，返回原报名的当前状态
                     end
+                    Application-->>Activity: 返回本笔处理结果及剩余名额
                 end
-            end
-            Note over Activity,Application: NFR-01：只剩一个名额时最多一条成功；剩 10 个名额时本轮累计预留或确认不超过 10 个
-            opt 申请已获接受
-                Activity->>Notification: 生成接受通知
-                Notification->>Student: 通知申请已接受，等待本人确认
+                alt 本笔预留成功
+                    Activity-->>Organizer: 返回审批成功和剩余名额
+                    Activity->>Notification: 为本笔申请生成接受通知
+                    Notification->>Student: 通知该笔申请人已获接受并告知确认截止时间
+                else 本笔已转候补
+                    Activity-->>Organizer: 返回本笔未获接受、已转候补和剩余名额
+                else 本笔未能预留且未入候补
+                    Activity-->>Organizer: 返回未接受原因及剩余名额
+                end
             end
         end
     end
+    Note over Activity,Application: NFR-01：A、B 同时审批争最后 1 个名额，最多一笔预留成功<br/>另一笔按满员分支处理；同批剩 10 个名额时，累计预留或确认不超过 10 个
 
-    opt 已接受的申请者确认参加
+    opt 【确认】已接受的申请者确认参加
         Student->>Activity: 确认参加
-        Activity->>Application: 置为已确认，沿用预留名额
-        Activity-->>Student: 返回已确认和在名单中的状态
+        critical 校验截止时间和确认报名不可分开
+            alt 仍在确认期限内且名单未锁定
+                Activity->>Application: 置为「已确认」，沿用预留名额
+                Activity-->>Student: 返回已确认并已列入名单
+            else 确认超时或名单已锁定
+                Activity-->>Student: 返回未能确认的原因及当前报名状态
+            end
+        end
+    end
+    Note over Activity,Application: 改期或改地点时，受影响的已确认者转为「待重新确认」，见 UC-04
+
+    opt 【确认】确认截止前未确认，且名单尚未锁定
+        Activity->>Application: 核对本笔仍待确认，自动释放已预留名额
+        Note over Activity,Application: 有候补者时触发下方队首递补
     end
 
-    opt 名额已满时收到新的候补申请
+    opt 【候补】名单未锁定，名额已满且新申请符合候补条件
         Student->>Activity: 提交候补申请（入口规则待评审）
-        Activity->>Application: 按候补规则把新申请加入候补队列
+        Activity->>Application: 建立唯一报名，置为「候补中」并按提交顺序入队
         Activity-->>Student: 告知已进入候补
     end
 
-    opt 已有名额释放且候补队列有人
-        Activity->>Application: 查找候补队列第 1 位
-        Activity->>Notification: 生成补位通知
-        Notification->>Waitlisted: 询问是否补位
-        Waitlisted->>Activity: 回复是否补位
-        opt 候补者确认补位
-            Activity->>Application: 记录补位确认并更新名单与剩余名额
-            Activity-->>Waitlisted: 返回补位结果
+    opt 【候补】锁定前因退出或确认超时释放名额，且候补队列有人
+        Activity->>Application: 选取队首，原报名置为「待确认补位」并确定确认截止时间
+        Note over Activity,Application: 递补同样受临近开始的 30 分钟上限与开始前 5 分钟锁定约束
+        Activity->>Notification: 为获邀的队首申请人生成补位通知
+        Notification->>Waitlisted: 通知有空位及确认截止时间，请本人确认是否补位
+        alt 获邀者确认补位
+            Waitlisted->>Activity: 确认补位
+            critical 检查补位资格与占用名额不可分开
+                alt 仍待确认补位、截止前且名额有效
+                    Activity->>Application: 原报名转为「已确认」，更新名单与剩余名额
+                    Activity-->>Waitlisted: 返回补位成功并已列入名单
+                else 补位资格或名额已失效
+                    Activity-->>Waitlisted: 返回补位未成功及当前报名状态
+                end
+            end
+        else 获邀者超时未响应
+            Activity->>Application: 锁定前自动顺延给下一位符合条件的候补者
+            Note over Activity,Waitlisted: 再次发起队首递补，候补超时不计失约
+        else 获邀者主动拒绝
+            Waitlisted->>Activity: 拒绝补位
+            Activity->>Application: 按候补规则顺延给下一位
         end
-        Note over Activity,Waitlisted: 递补时限、未确认或拒绝后的处理按评审结论补充
     end
 
-    opt 参与者查看自己的参加状态
-        Student->>Activity: 打开活动详情，查看参加状态
-        Activity->>Application: 查询当前状态及名单归属
-        Application-->>Activity: 返回申请状态及是否仍在名单
-        Activity-->>Student: 展示当前参加状态
+    opt 【确认】到达活动开始前 5 分钟
+        critical 锁定已确认名单并固定名额
+            Activity->>Application: 停止新增申请和候补，锁定当前「已确认」名单
+            Activity->>Application: 将仍待确认或候补顺延中的报名置为失效
+        end
+        loop 每笔在锁定时自动失效的报名
+            Activity->>Notification: 生成报名失效通知
+            Notification->>Student: 通知该笔报名的申请人已失效
+            Notification->>Organizer: 通知发起者该笔报名已失效
+        end
+    end
+
+    opt 申请者查看参加状态
+        Student->>Activity: 打开活动详情查看参加状态
+        Activity->>Application: 查询当前状态及是否仍在名单
+        Application-->>Activity: 返回查询结果
+        Activity-->>Student: 展示当前参加状态及名单归属
         Note over Activity,Student: US-11 名单冲突提示范围待评审
     end
