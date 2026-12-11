@@ -453,6 +453,7 @@
 
 **模型元素写法**：使用 `类.操作()` 或 `类.属性`，名称以[详细版类图](../../models/class-diagram-detailed.mmd)为准，[精简版类图](../../models/class-diagram.mmd)沿用相同名称并省略部分细节。状态取自[报名状态图](../../models/state-application.mmd)和[活动状态图](../../models/state-activity.mmd)，`seq-ucXX` 对应 `models/sequence-ucXX.mmd`。
 
+本次核对采用 [v1.1 评审结论](评审记录.md)、[UC-02/03 复核](https://github.com/regretofice/Ask.Match/pull/55)和 [UC-04/08 复核](https://github.com/regretofice/Ask.Match/pull/54)。课堂类图使用中文职责名，详细类图保留英文操作签名。
 | 需求 | 用例 | 模型元素 | 测试用例 | 证据 |
 |---|---|---|---|---|
 | [US-01](https://github.com/regretofice/Ask.Match/issues/19) | [UC-02](#uc-02)、[UC-07](#uc-07) | `Activity.search()`、`Activity.findTemporaryMatches()` | — | EV-S05-Q03、EV-S09-Q12、EV-S11-Q03 |
@@ -555,10 +556,10 @@
 ### 8.3 待补访与待决项
 
 1. 运营管理员：争取 1 位真实运营过的人复核（现仅 O01 设想）。
-2. 候补时限、已读形式、黑名单提醒范围：三处回答不一致，需复核。
+2. 候补确认时限的约束与名单锁定按 [UC-03](#confirm-window) 执行。已读形式和黑名单提醒范围仍需复核。
 3. S10–S12：非标准访谈，需回访核对。
 4. 名额与下架：[审批](#uc-03)与[自动下架](#uc-09)采用同一名额口径。名额保留时限与 5 分钟锁定规则**已定**（见[确认时限参数](#confirm-window)及[评审记录](评审记录.md)）；仍待确认：满员后的候补入口、各活动阶段在列表中的展示。
-5. 取消与通知：[UC-04](#uc-04) 已纳入取消通知。取消后各类报名状态的处理、NFR-04 的两小时窗口以旧时间还是新时间为准、推送重试条件，待结合 [NFR-04 Issue](https://github.com/regretofice/Ask.Match/issues/36)评审确认。
+5. 取消与通知：[UC-04](#uc-04) 已纳入取消通知。软取消后全部报名统一为「活动已取消」，记录保留。NFR-04 的两小时窗口以旧时间还是新时间为准、推送重试条件，待结合 [NFR-04 Issue](https://github.com/regretofice/Ask.Match/issues/36)评审确认。
 6. 关系线：[UC-06](#uc-06) 涉及共同好友、同班或同社团。信息从何处取得、可以向谁展示，均待确认。若由校内业务系统提供且确认接入，再补充对应的外部接口和参与者。
 
 ### 8.4 账户方案说明
