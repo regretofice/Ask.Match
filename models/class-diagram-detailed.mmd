@@ -1,16 +1,16 @@
-%% 依据 doc/需求/SRS.md v1.1。模型元素按 Class.operation() 引用。
-%% UC-01 Activity.publish()、Activity.commonAvailableSlots()
-%% UC-02 Activity.search()、Activity.submitApplication()、Profile.viewFor()、Notification.createFor()
-%% UC-03 Application.accept()、Application.reject()、Application.confirm()、Activity.remainingSlots()、Activity.advanceWaitlist()
-%% UC-04 Activity.changeSchedule()、Activity.cancel()、ActivityChange、Application.requireReconfirmation()、Application.withdraw()
-%% UC-05 Notification.createFor()、Notification.retryPush()、PushService.send()
-%% UC-06 Profile.viewFor()、Profile.updateVisibility()、Profile.relationshipWith()
+%% 依据 doc/需求/SRS.md v1.1 定稿。第 7.1 节使用本图的类名、属性名与操作名。
+%% UC-01 Activity.publish()、Activity.commonAvailableSlots()、FormDraft（NFR-03）
+%% UC-02 Activity.search()、Activity.submitApplication()、Profile.viewFor()、Notification.createFor()、Block.findRosterConflicts()（US-11）、FormDraft（NFR-03）
+%% UC-03 Application.accept()、Application.reject()、Application.confirm()、Application.offerWaitlistSpot()、Application.expireConfirmation()、Activity.remainingSlots()、Activity.advanceWaitlist()、Activity.lockRoster()、Block.findRosterConflicts()（US-11）
+%% UC-04 Activity.changeSchedule()、Activity.cancel()、ActivityChange、Application.requireReconfirmation()、Application.expireReconfirmation()、Application.markActivityCancelled()、Application.withdraw()
+%% UC-05 Notification.createFor()、Notification.retryPush()、PushService.send()、Invitation.decline()（US-16）
+%% UC-06 Profile.viewFor()、Profile.updateVisibility()、Profile.relationshipWith()、Relation（US-19，待验证）
 %% UC-07 Activity.findTemporaryMatches()、Activity.kind
 %% UC-08 Account.register()、Account.signIn()、Account.changePassword()、Account.resetPassword()、Account.close()、Session、CampusSSO
 %% UC-09 Activity.unlistIfEligible()、Activity.remainingSlots()
-%% UC-10 Report.submit()、Report.beginReview()、Report.decideDisposition()、Report.submitAppeal()、Report.reviewAppeal()、Notification.createFor()
+%% UC-10 Report.submit()、Report.beginReview()、Report.decideDisposition()、Report.submitAppeal()、Report.reviewAppeal()、Notification.createFor()、FormDraft（NFR-03）
 %% UC-11 User.hasOperationsAccess()、Profile.viewContactWithAuthorization()、Report、Activity.unlist()、AuditEntry.record()
-%% UC-12 Activity.start()、ActivitySettlement.openNoShowVote()、ActivitySettlement.endEarly()、ActivitySettlement.endAutomatically()、NoShowVote.cast()、NoShowVote.resolve()、User.recordNoShow()、User.recordFulfillment()
+%% UC-12 Activity.start()、ActivitySettlement.openNoShowVote()、ActivitySettlement.endEarly()、ActivitySettlement.endAutomatically()、SettlementMember、NoShowVote.cast()、NoShowVote.resolve()、Ballot、User.recordNoShow()、User.recordFulfillment()
 
 classDiagram
     direction TB
@@ -32,7 +32,7 @@ classDiagram
         -ContactDetails contactDetails
         +viewFor(viewer, participationStatus)
         +updateVisibility(field, visibility)
-        +relationshipWith(viewer)
+        +relationshipWith(viewer) Relation[]
         +viewContactWithAuthorization(operator)
     }
 
@@ -68,6 +68,8 @@ classDiagram
         -String location
         -int capacity
         -bool shareCost
+        -int confirmationWindowMinutes
+        -DateTime rosterLockedAt
         -ActivityStatus status
         -UnlistingReason unlistingReason
         +publish()
@@ -77,6 +79,7 @@ classDiagram
         +submitApplication(applicant) Application
         +remainingSlots() int
         +advanceWaitlist()
+        +lockRoster(at)
         +changeSchedule(time, location)
         +cancel()
         +unlistIfEligible(at)
@@ -88,13 +91,31 @@ classDiagram
         -ApplicationStatus status
         -DateTime submittedAt
         -int waitlistPosition
+        -DateTime confirmationDeadline
         -String withdrawalReason
-        +accept()
+        +accept(deadline)
         +reject()
-        +confirm()
+        +confirm(at, arrangementVersion)
+        +offerWaitlistSpot(deadline, arrangementVersion) WaitlistOffer
+        +expireConfirmation(at)
         +requireReconfirmation()
         +expireReconfirmation()
         +withdraw(reason)
+        +markActivityCancelled()
+    }
+
+    class WaitlistOffer["WaitlistOffer · 候补补位邀请"] {
+        -OfferId id
+        -DateTime deadline
+        -int arrangementVersion
+        -OfferStatus status
+        +respond(decision, at)
+    }
+
+    class FormDraft["FormDraft · 未提交流程草稿"] {
+        <<client>>
+        +saveInput()
+        +restoreInput()
     }
 
     class ActivityChange["ActivityChange · 活动变更"] {
@@ -114,6 +135,20 @@ classDiagram
         -DeliveryStatus pushStatus
         +createFor(event, recipient)$
         +retryPush()
+    }
+
+    class Block["Block · 屏蔽关系"] {
+        +findRosterConflicts(viewer, activity)$ bool
+    }
+
+    class Invitation["Invitation · 邀请"] {
+        -InvitationStatus status
+        +decline(recipient)
+    }
+
+    class Relation["Relation · 关系线（待验证）"] {
+        <<value object>>
+        -RelationKind kind
     }
 
     class PushService["PushService · 系统推送服务"] {
@@ -159,7 +194,6 @@ classDiagram
     }
 
     class NoShowVote["NoShowVote · 失约投票"] {
-        -SettlementMember initiator
         -DateTime openedAt
         -VoteStatus status
         +cast(voter, choice)
@@ -179,33 +213,52 @@ classDiagram
     User "1" -- "0..*" Activity : 发起
     User "1" -- "0..*" Application : 提交
     Activity "1" *-- "0..*" Application : 参加申请
+    Application "1" *-- "0..*" WaitlistOffer : 补位邀请记录
     Activity "1" *-- "0..*" ActivityChange : 变更记录
     Activity "0..1" -- "0..*" Notification : 关联活动
     ActivityChange "0..1" -- "0..*" Notification : 对应变更
     User "1" -- "0..*" Notification : 接收
     Notification ..> PushService : 用户允许时推送
+    User "1" -- "0..*" Block : 设置屏蔽
+    User "1" -- "0..*" Block : 被屏蔽
+    Activity ..> Block : 检查名单冲突
+    User "1" -- "0..*" Invitation : 发出
+    User "1" -- "0..*" Invitation : 收到
+    Invitation ..> Notification : 婉拒时通知邀请方
+    Profile ..> Relation : 展示关系线
 
     User "1" -- "0..*" Report : 提交举报
     Activity "0..1" -- "0..*" Report : 涉及活动
     User "1" -- "0..*" AuditEntry : 操作人
+    FormDraft ..> Activity : 恢复发布表单
+    FormDraft ..> Application : 恢复报名表单
+    FormDraft ..> Report : 恢复举报表单
 
     Activity "1" *-- "0..1" ActivitySettlement : 本场结算
     ActivitySettlement "1" *-- "1..*" SettlementMember : 开始时的名单
     User "1" -- "0..*" SettlementMember : 结算结果归属
     ActivitySettlement "1" *-- "0..*" NoShowVote : 受理投票
+    NoShowVote "0..*" --> "1" SettlementMember : 发起投票者
     NoShowVote "0..*" --> "1" SettlementMember : 被投票者
     NoShowVote "1" *-- "0..*" Ballot : 有效表态
     Ballot "0..*" --> "1" SettlementMember : 投票者
 
-    note for Activity "临时意向复用 Activity。\n下架后，结算名单内的成员仍可进入活动。"
-    note for Profile "有权查看资料时始终展示失约次数。\n联系方式在确认参加前不下发。"
+    note for Activity "UC-03：开始前 5 分钟锁定已确认名单和名额，待确认或候补顺延的报名失效并通知。\nUC-04：开始前软取消，详情、报名及历史记录可查。\nUC-09：下架仅影响招募列表，结算名单内的成员仍可进入。"
+    note for Application "UC-02：同一活动同一申请人只有一份报名，重试返回原记录的当前状态。\nUC-03：接受时原子校验并预留一席，确认沿用该席位。候补超时自动顺延，不计失约。\nUC-04：软取消后所有报名统一为「活动已取消」，不再接受申请、候补或确认。"
+    note for WaitlistOffer "UC-03：每次补位在原报名上记录 offerId、截止时间和安排版本，以校验答复是否对应本次邀请。"
+    note for FormDraft "NFR-03：发布、报名或举报因登录过期中断时，重新登录后恢复未提交的输入。"
+    note for Profile "UC-02：申请前展示发起者及当前已确认者的失约次数。\nUC-03：审批前展示申请者的失约次数。\nUC-06：资料中始终展示该次数（含 0）；确认前不下发联系方式。"
+    note for Block "US-11：有方向的用户屏蔽关系。名单冲突只作提示，提示对象待确认。"
+    note for Invitation "US-16：由受邀者婉拒，并向邀请方发送「暂不参加」。婉拒不创建屏蔽关系。"
+    note for Relation "US-19：展示共同好友、同班或同社团。数据来源、可见范围和存储方式待验证。"
     note for ActivitySettlement "开始时固定发起者与已确认参与者。\n满 24 小时自动结束，仅结算一次。\n针对发起者的投票待结算时禁止提前结束。"
-    note for NoShowVote "每场活动对同一人仅发起一次。\n同意票门槛为名单人数的一半（向上取整）。\n被投票者不能给自己投票。\n每名有资格的成员只表态一次。"
+    note for NoShowVote "发起、被投票及表态者均来自同一结算名单；发起者与被投票者不同。\n每场活动对同一人仅发起一次，被投票者不能为自己表态。\n每名有资格的成员只表态一次，发起投票不自动产生表态。\n同意票门槛为全名单人数的一半（向上取整）。"
+    note for User "US-25：仅失约次数大于 0 时累计履约进度，每两次抵消一次失约，归零时清空进度。"
 
-    %% 同一活动同一申请人的重试返回原记录。并发接受时校验名额上限，确认沿用已预留名额。
+    %% UC-03：确认窗口默认 24 小时，可设 0.5 小时至 7 天。临近开始前 1 小时按 SRS 判定式压到 30 分钟，
+    %% 含候补在内均不得越过开始前 5 分钟的锁定时点。开始前 5 分钟的报名锁定与开场时的结算名单固定是两次操作。
     %% ActivityKind 有活动与临时意向两种。同校、同一时段按活动类型查找临时同伴。
     %% 每人每场活动只有一个 AttendanceOutcome。投票未通过计履约，开始前取消无结算。
-    %% recordFulfillment() 在失约大于零时累计进度。每两次履约抵消一次失约，归零时清空进度。
     %% UC-04 记录变更版本并处理重新确认。开始后退出不改变本场结算名单。
     %% UC-11 仅具备运营权限的用户可访问运营数据。查完整联系方式需二次授权并审计。
     %% SSO 认证原文不保留。平台会话按 7 天滑动过期，密码修改后使其他会话失效。

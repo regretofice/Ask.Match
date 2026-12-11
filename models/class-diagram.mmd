@@ -1,12 +1,12 @@
-%% 依据 SRS v1.1 和第 04 课类图要求。按用例列出相关类。
+%% 依据 SRS v1.1 定稿。类名、属性名和操作名与 class-diagram-detailed.mmd 相同，参数和辅助类见详细版。
 %% UC-01 发布活动 — Activity、User
-%% UC-02 浏览活动并申请 — Activity、Application、User
-%% UC-03 审批申请并管理名额 — Activity、Application、User
+%% UC-02 浏览活动并申请 — Activity、Application、Profile、Block（US-11）
+%% UC-03 审批申请并管理名额 — Activity、Application、Profile、Block（US-11）
 %% UC-04 变更活动或退出 — Activity、Application、Notification
-%% UC-05 发送消息与提醒 — Notification、User、PushService
-%% UC-06 查看资料与管理可见范围 — User
+%% UC-05 发送消息与提醒 — Notification、Invitation（US-16）、User、PushService
+%% UC-06 查看资料与管理可见范围 — Profile、Relation（US-19，待验证）
 %% UC-07 查找临时同伴 — Activity、User
-%% UC-08 管理账户 — User、CampusSSO
+%% UC-08 管理账户 — Account、CampusSSO
 %% UC-09 自动下架活动 — Activity、Application
 %% UC-10 举报与处理违规 — Report、User
 %% UC-11 管理运营事务 — User、Report、Activity
@@ -18,86 +18,130 @@ classDiagram
     accDescr: 展示用户、活动、报名、通知、举报和失约结算的核心职责。
 
     class User["用户"] {
-        账号状态
-        昵称
-        资料可见范围
-        当前失约次数
-        运营权限
-        管理账号()
-        查看资料()
-        设置资料可见范围()
-        抵消失约()
+        currentNoShowCount
+        hasOperationsAccess()
+        recordNoShow()
+        recordFulfillment()
+    }
+
+    class Profile["个人资料"] {
+        nickname
+        visibility
+        viewFor()
+        updateVisibility()
+        relationshipWith()
+    }
+
+    class Account["平台账号"] {
+        register()
+        signIn()
+        resetPassword()
     }
 
     class Activity["活动"] {
-        活动类型
-        时间和地点
-        人数上限
-        活动状态
-        发布活动()
-        查找活动或同伴()
-        变更或取消活动()
-        下架活动()
+        startsAt
+        capacity
+        status
+        publish()
+        search()
+        findTemporaryMatches()
+        submitApplication()
+        advanceWaitlist()
+        lockRoster()
+        changeSchedule()
+        cancel()
+        unlistIfEligible()
+        start()
     }
 
     class Application["参加申请"] {
-        报名状态
-        候补顺序
-        提交申请()
-        审批申请()
-        确认或退出()
-        递补名额()
+        status
+        confirmationDeadline
+        accept()
+        reject()
+        confirm()
+        expireConfirmation()
+        requireReconfirmation()
+        withdraw()
+        markActivityCancelled()
     }
 
     class Notification["通知"] {
-        通知类型
-        送达状态
-        发送通知()
+        event
+        inboxStatus
+        pushStatus
+        createFor()
+    }
+
+    class Block["屏蔽关系"] {
+        findRosterConflicts()
+    }
+
+    class Invitation["邀请"] {
+        status
+        decline()
+    }
+
+    class Relation["关系线（待验证）"] {
+        <<value object>>
+        kind
     }
 
     class Report["违规举报"] {
-        举报内容
-        处理状态
-        处置结果
-        提交举报()
-        核实与处置()
-        处理申诉()
+        status
+        disposition
+        submit()
+        decideDisposition()
+        reviewAppeal()
     }
 
     class ActivitySettlement["活动结算"] {
-        结算名单
-        结束时间
-        履约结果
-        发起失约投票()
-        结束活动并结算()
+        settledAt
+        openNoShowVote()
+        endEarly()
+        endAutomatically()
     }
 
     class NoShowVote["失约投票"] {
-        表态记录
-        投票结果
-        记录表态()
-        判定失约()
+        status
+        cast()
+        resolve()
     }
 
     class CampusSSO["同济统一身份认证"] {
-        <<外部系统>>
-        核验学生身份()
+        <<boundary>>
+        verifyStudentIdentity()
     }
 
     class PushService["系统推送服务"] {
-        <<外部系统>>
-        发送推送()
+        <<boundary>>
+        send()
     }
 
+    User "1" *-- "1" Profile : 个人资料
+    Account "1" -- "0..1" User : 绑定用户
     User "1" -- "0..*" Activity : 发起
     User "1" -- "0..*" Application : 提交申请
     Activity "1" *-- "0..*" Application : 报名记录
     Activity "0..1" -- "0..*" Notification : 关联活动
     User "1" -- "0..*" Notification : 接收
+    User "1" -- "0..*" Block : 设置屏蔽
+    User "1" -- "0..*" Block : 被屏蔽
+    Activity ..> Block : 检查名单冲突
+    User "1" -- "0..*" Invitation : 发出
+    User "1" -- "0..*" Invitation : 收到
+    Invitation ..> Notification : 婉拒时通知邀请方
+    Profile ..> Relation : 展示关系线
     User "1" -- "0..*" Report : 举报
     Activity "0..1" -- "0..*" Report : 涉及活动
     Activity "1" *-- "0..1" ActivitySettlement : 本场结算
     ActivitySettlement "1" *-- "0..*" NoShowVote : 发起的投票
-    User "1" -- "0..*" NoShowVote : 被投票
-    User ..> CampusSSO : 注册和找回密码
-    Notification ..> PushService : 推送通知
+    Account ..> CampusSSO : 注册和找回密码
+    Notification ..> PushService : 用户允许时推送
+
+    note for Activity "开始前 5 分钟锁定报名名单。\n到约定开始时间生成结算名单。"
+    note for Application "同一活动同一申请人只有一份报名。\n候补超时顺延且不计失约；软取消后统一为「活动已取消」。"
+    note for Block "US-11：发现名单冲突时提示，提示对象待确认。"
+    note for Invitation "US-16：婉拒发送「暂不参加」，不改变屏蔽关系。"
+    note for Relation "US-19：共同好友、同班、同社团。数据来源及可见范围待验证。"
+    note for NoShowVote "US-25：按结算名单确定投票资格和票数门槛。\n名单成员和表态记录见详细版。"
