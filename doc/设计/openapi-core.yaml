@@ -1,0 +1,419 @@
+openapi: "3.1.1"
+info:
+  title: "有问必搭核心报名 API"
+  version: "0.1.0-draft"
+  description: "第 06 课概要设计草稿。统一接口文档 §2、§6.3、§7.2–7.4。"
+security:
+  -
+    platformSession: []
+paths:
+  "/activities/{activityId}/applications":
+    parameters:
+      -
+        "$ref": "#/components/parameters/ActivityId"
+    post:
+      operationId: "submitApplication"
+      summary: "提交报名或加入候补"
+      description: "参与者本人。先按活动与当前会话用户查询原报名。已有记录返回 200 和最新状态，含活动取消后的 ACTIVITY_CANCELLED。没有原记录时，依次检查活动取消、名单锁定及余量或候补入口。首次成功创建返回 201。新申请通知随成功创建去重登记。"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/SubmitApplicationRequest"
+      responses:
+        "200":
+          description: "复用原报名和最新状态，未新建报名。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SubmissionResult"
+        "201":
+          description: "首次保存。普通报名为 SUBMITTED，候补入队为 WAITLISTED。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SubmissionResult"
+        "400":
+          description: "INVALID_INPUT，参数、请求体或必填字段无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "UNAUTHENTICATED，平台会话缺失或无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "FORBIDDEN，当前用户无权执行该操作。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "NOT_FOUND，资源不存在或对当前用户不可见。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "无原报名且活动已取消时返回 ACTIVITY_CANCELLED。其他业务冲突返回 CONFLICT，reason 为 ROSTER_LOCKED、NO_SLOTS 或 WAITLIST_UNAVAILABLE。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/applications/{applicationId}/decision":
+    parameters:
+      -
+        "$ref": "#/components/parameters/ApplicationId"
+    post:
+      operationId: "decideApplication"
+      summary: "审批报名"
+      description: "仅本活动发起者。一笔事务内核对活动和报名状态、锁定、确认窗口及余量并预留。两笔申请竞逐最后一席时最多一笔 ACCEPTED。另一笔符合候补条件时返回 200 WAITLISTED，否则返回 409 NO_SLOTS。同一已生效决定重试返回原报名当前结果。"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/ApplicationDecisionRequest"
+      responses:
+        "200":
+          description: "返回审批结果和当前余量。按 status 区分已接受、已拒绝或转候补。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/DecisionResult"
+        "400":
+          description: "INVALID_INPUT，参数、请求体或必填字段无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "UNAUTHENTICATED，平台会话缺失或无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "FORBIDDEN，当前用户无权执行该操作。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "NOT_FOUND，资源不存在或对当前用户不可见。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "活动已取消时返回 ACTIVITY_CANCELLED。其他业务冲突返回 CONFLICT，reason 为 NO_SLOTS、ROSTER_LOCKED、CONFIRMATION_EXPIRED 或 INVALID_STATE。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/applications/{applicationId}/confirm":
+    parameters:
+      -
+        "$ref": "#/components/parameters/ApplicationId"
+    post:
+      operationId: "confirmApplication"
+      summary: "本人确认参加"
+      description: "仅申请人本人。校验通过后先判断活动取消，再比较安排版本。同一版本的已生效确认可复用，否则检查名单锁定、截止时间和报名状态。确认成功沿用已预留席位。"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/ConfirmApplicationRequest"
+      responses:
+        "200":
+          description: "本人确认成功或同一版本的已生效确认重试。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/RosterResult"
+        "400":
+          description: "INVALID_INPUT，参数、请求体或必填字段无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "UNAUTHENTICATED，平台会话缺失或无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "FORBIDDEN，当前用户无权执行该操作。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "NOT_FOUND，资源不存在或对当前用户不可见。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "ACTIVITY_CANCELLED 优先于 STALE_VERSION。其他业务冲突返回 CONFLICT，reason 为 ROSTER_LOCKED、CONFIRMATION_EXPIRED 或 INVALID_STATE。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/applications/{applicationId}/waitlist-response":
+    parameters:
+      -
+        "$ref": "#/components/parameters/ApplicationId"
+    post:
+      operationId: "respondToWaitlistOffer"
+      summary: "本人答复补位邀请"
+      description: "仅本次获邀者。核对邀请标识和绑定的安排版本。活动已取消优先于版本过期。通过校验后可复用同一版本已生效的相同答复，否则检查锁定、期限、邀请状态和适用余位。拒绝后按当前规则处理候补队列。"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/WaitlistResponseRequest"
+      responses:
+        "200":
+          description: "返回原报名、当前状态、是否在名单及余量。确认成功为 CONFIRMED，拒绝返回实际处理结果。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/RosterResult"
+        "400":
+          description: "INVALID_INPUT，参数、请求体或必填字段无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "UNAUTHENTICATED，平台会话缺失或无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "FORBIDDEN，当前用户无权执行该操作。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "NOT_FOUND，资源不存在或对当前用户不可见。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "ACTIVITY_CANCELLED 优先于 STALE_VERSION。其他业务冲突返回 CONFLICT，reason 为 ROSTER_LOCKED、OFFER_EXPIRED、NO_SLOTS 或 INVALID_STATE。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+components:
+  securitySchemes:
+    platformSession:
+      type: "apiKey"
+      in: "cookie"
+      name: "session"
+      description: "平台会话 Cookie。session 为草稿占位名，实际名称待实现确定。"
+  parameters:
+    ActivityId:
+      name: "activityId"
+      in: "path"
+      required: true
+      schema:
+        type: "string"
+    ApplicationId:
+      name: "applicationId"
+      in: "path"
+      required: true
+      schema:
+        type: "string"
+  schemas:
+    ApplicationStatus:
+      type: "string"
+      enum:
+        - "SUBMITTED"
+        - "ACCEPTED"
+        - "CONFIRMED"
+        - "REJECTED"
+        - "WAITLISTED"
+        - "WAITLIST_OFFERED"
+        - "PENDING_RECONFIRMATION"
+        - "WITHDRAWN"
+        - "EXPIRED"
+        - "ACTIVITY_CANCELLED"
+    ArrangementVersion:
+      type: "integer"
+      minimum: 1
+      description: "活动当前安排版本。发布后从 1 开始，改期或改地点成功后递增。"
+    SubmitApplicationRequest:
+      type: "object"
+      required:
+        - "intent"
+      properties:
+        intent:
+          type: "string"
+          enum:
+            - "APPLY"
+            - "JOIN_WAITLIST"
+    ApplicationDecisionRequest:
+      type: "object"
+      required:
+        - "decision"
+      properties:
+        decision:
+          type: "string"
+          enum:
+            - "ACCEPT"
+            - "REJECT"
+    ConfirmApplicationRequest:
+      type: "object"
+      required:
+        - "arrangementVersion"
+      properties:
+        arrangementVersion:
+          "$ref": "#/components/schemas/ArrangementVersion"
+    WaitlistResponseRequest:
+      type: "object"
+      required:
+        - "offerId"
+        - "decision"
+        - "arrangementVersion"
+      properties:
+        offerId:
+          type: "string"
+          description: "本次补位邀请标识"
+        decision:
+          type: "string"
+          enum:
+            - "CONFIRM"
+            - "DECLINE"
+        arrangementVersion:
+          "$ref": "#/components/schemas/ArrangementVersion"
+    SubmissionResult:
+      type: "object"
+      required:
+        - "applicationId"
+        - "activityId"
+        - "status"
+        - "remainingSlots"
+        - "arrangementVersion"
+        - "requestId"
+        - "confirmationDeadline"
+      properties:
+        applicationId:
+          type: "string"
+          description: "原报名标识"
+        activityId:
+          type: "string"
+          description: "活动标识"
+        status:
+          "$ref": "#/components/schemas/ApplicationStatus"
+        remainingSlots:
+          type: "integer"
+          minimum: 0
+        arrangementVersion:
+          "$ref": "#/components/schemas/ArrangementVersion"
+        requestId:
+          type: "string"
+          description: "本次请求追踪标识"
+        confirmationDeadline:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+    DecisionResult:
+      "$ref": "#/components/schemas/SubmissionResult"
+    RosterResult:
+      type: "object"
+      required:
+        - "applicationId"
+        - "activityId"
+        - "status"
+        - "remainingSlots"
+        - "arrangementVersion"
+        - "requestId"
+        - "inRoster"
+      properties:
+        applicationId:
+          type: "string"
+          description: "原报名标识"
+        activityId:
+          type: "string"
+          description: "活动标识"
+        status:
+          "$ref": "#/components/schemas/ApplicationStatus"
+        remainingSlots:
+          type: "integer"
+          minimum: 0
+        arrangementVersion:
+          "$ref": "#/components/schemas/ArrangementVersion"
+        requestId:
+          type: "string"
+          description: "本次请求追踪标识"
+        inRoster:
+          type: "boolean"
+    ErrorResponse:
+      type: "object"
+      required:
+        - "error"
+      properties:
+        error:
+          type: "object"
+          required:
+            - "code"
+            - "message"
+            - "requestId"
+          properties:
+            code:
+              type: "string"
+              enum:
+                - "INVALID_INPUT"
+                - "UNAUTHENTICATED"
+                - "FORBIDDEN"
+                - "NOT_FOUND"
+                - "CONFLICT"
+                - "STALE_VERSION"
+                - "ACTIVITY_CANCELLED"
+                - "DEPENDENCY_UNAVAILABLE"
+            message:
+              type: "string"
+              description: "面向用户的简短错误提示"
+            reason:
+              type: "string"
+              enum:
+                - "NO_SLOTS"
+                - "ROSTER_LOCKED"
+                - "WAITLIST_UNAVAILABLE"
+                - "CONFIRMATION_EXPIRED"
+                - "OFFER_EXPIRED"
+                - "INVALID_STATE"
+            requestId:
+              type: "string"
+              description: "本次请求追踪标识"
+          allOf:
+            -
+              if:
+                properties:
+                  code:
+                    const: "CONFLICT"
+              then:
+                required:
+                  - "reason"
+              else:
+                not:
+                  required:
+                    - "reason"
+        remainingSlots:
+          type: "integer"
+          minimum: 0
+          description: "名额冲突且调用者可查看余量时返回。"
