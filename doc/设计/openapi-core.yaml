@@ -1,8 +1,8 @@
 openapi: "3.1.1"
 info:
   title: "有问必搭核心报名 API"
-  version: "0.1.0-draft"
-  description: "第 06 课概要设计草稿。统一接口文档 §2、§6.3、§7.2–7.4。"
+  version: "1.0.0"
+  description: "核心报名接口契约（概要设计定稿）。对应接口文档 §2、§6.3、§7.2–7.4。"
 security:
   -
     platformSession: []
@@ -223,7 +223,7 @@ components:
       type: "apiKey"
       in: "cookie"
       name: "session"
-      description: "平台会话 Cookie。session 为草稿占位名，实际名称待实现确定。"
+      description: "平台会话 Cookie。session 为占位名称，实际名称待实现确定。"
   parameters:
     ActivityId:
       name: "activityId"

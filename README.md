@@ -20,7 +20,7 @@
 
 ## 当前进度
 
-项目处于需求分析与评审阶段。仓库已有访谈整理、用户故事、用例图和需求追溯矩阵。上面描述的是计划实现的功能，目前尚无可运行版本。
+项目处于概要设计阶段。需求分析已定稿，概要设计（架构、数据库与接口契约）已定稿；详细设计与实现尚未开始，上面描述的是计划实现的功能，目前尚无可运行版本。
 
 ## 仓库导航
 
@@ -30,7 +30,8 @@
 | 参与者、外部系统和用例关系 | [用例图](doc/需求/用例图.svg) |
 | 功能需求及优先级 | [用户故事清单](doc/需求/用户故事清单.md) |
 | 需求、Issue 和用例的对应关系 | [追溯矩阵](doc/需求/SRS.md#traceability-matrix) |
-| 分析类图和数据库设计 | [精简类图](models/class-diagram.mmd) · [详细类图](models/class-diagram-detailed.mmd) · [ER 图](models/er-diagram.mmd) · [关键约束说明](doc/设计/数据库设计草稿.md) |
+| 分析类图与 ER 图 | [精简类图](models/class-diagram.mmd) · [详细类图](models/class-diagram-detailed.mmd) · [ER 图](models/er-diagram.mmd) |
+| 概要设计 | [架构图](doc/设计/有问必搭_架构图.svg) · [架构决策 ADR-001](doc/adr/ADR-001-modular-monolith.md) · [数据库设计](doc/设计/数据库设计.md) · [接口文档](doc/设计/接口文档.md) |
 | 用户访谈和证据 | [调研报告](doc/调研报告/) · [证据索引](doc/需求/证据索引.md) |
 | 项目范围与风险 | [非目标与边界](doc/需求/非目标与边界.md) |
 | 团队分工与协作 | [仓库配置与分工](doc/需求/仓库配置与分工.md) |
