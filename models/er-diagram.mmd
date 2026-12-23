@@ -1,167 +1,230 @@
-%% 数据库 ER 图，依据 SRS v1.1 与 class-diagram-detailed.mmd。
-%% 复合主键、复合外键和状态约束详见 doc/设计/数据库设计.md。
+%% 物理模型与 doc/设计/schema.sql 同名。复合键分组、条件唯一索引与空值规则见 SQL。
 erDiagram
     direction LR
     accTitle: 有问必搭数据库 ER 图
-    accDescr: 展示账户、活动报名、结算投票和运营记录。报名与表态使用联合键约束。
+    accDescr: 账户与资料、活动与报名、时间投票、结算、通知及审计。
 
     ACCOUNT {
-        id account_id PK
-        text login_name UK
-        text student_id_hash UK
+        bigint account_id PK
+        varchar login_name UK
+        bytea student_id_hash UK
         text password_hash
-        int failed_login_attempts
-        datetime locked_until
-        datetime closed_at
+        bigint credential_version
+        smallint failed_login_attempts
+        timestamptz locked_until
+        timestamptz closed_at
     }
+
     APP_USER {
-        id user_id PK
-        id account_id FK,UK
-        bool is_operator
-        int current_no_show_count
-        int fulfillment_progress
+        bigint user_id PK
+        bigint account_id FK,UK
+        boolean is_operator
+        integer current_no_show_count
+        smallint fulfillment_progress
     }
-    PROFILE {
-        id user_id PK,FK
-        text nickname
-        enum nickname_visibility
-    }
-    PROFILE_FIELD {
-        id user_id PK,FK
-        code field_code PK
-        text field_value
-        enum visibility
-    }
+
     SESSION {
-        id session_id PK
-        id account_id FK
-        datetime expires_at
-        datetime invalidated_at
+        bytea session_id PK
+        bigint account_id FK
+        timestamptz expires_at
+        timestamptz invalidated_at
     }
 
-    ACTIVITY {
-        id activity_id PK
-        id organizer_user_id FK
-        enum kind
-        enum activity_type
-        datetime starts_at
-        text location
-        int capacity
-        bool share_cost
-        enum status
-        int confirmation_window_minutes
-        datetime roster_locked_at
-        enum unlisting_reason
-    }
-    APPLICATION {
-        id application_id PK
-        id activity_id FK "与 user_id 联合唯一"
-        id user_id FK
-        enum status
-        datetime submitted_at
-        datetime confirmation_deadline
-        bool was_confirmed_at_lock
-        text withdrawal_reason
-    }
-    WAITLIST_OFFER {
-        id offer_id PK
-        id application_id FK
-        int arrangement_version
-        datetime deadline
-        enum status
-    }
-    ACTIVITY_CHANGE {
-        id change_id PK
-        id activity_id FK "与 version 联合唯一"
-        int version
-        enum kind
-        datetime recorded_at
-        datetime previous_start
-        datetime new_start
-        text previous_location
-        text new_location
+    PROFILE {
+        bigint user_id PK,FK
+        varchar nickname
+        varchar nickname_visibility
+        varchar relation_visibility
     }
 
-    ACTIVITY_SETTLEMENT {
-        id activity_id PK,FK
-        datetime opened_at
-        datetime settled_at
+    PROFILE_FIELD {
+        bigint user_id PK,FK
+        varchar field_code PK
+        text field_value
+        varchar visibility
     }
-    SETTLEMENT_MEMBER {
-        id activity_id PK,FK
-        id user_id PK,FK
-        enum outcome
-    }
-    NO_SHOW_VOTE {
-        id activity_id PK,FK
-        id target_user_id PK,FK
-        id initiator_user_id FK
-        datetime opened_at
-        enum status
-    }
-    BALLOT {
-        id activity_id PK,FK
-        id target_user_id PK,FK
-        id voter_user_id PK,FK
-        enum choice
-        datetime cast_at
+
+    RELATION_GRANT {
+        bigint owner_user_id PK,FK
+        bigint viewer_user_id PK,FK
     }
 
     BLOCK {
-        id blocker_user_id PK,FK
-        id blocked_user_id PK,FK
-    }
-    INVITATION {
-        id invitation_id PK
-        id sender_user_id FK
-        id recipient_user_id FK
-        enum status
-    }
-    NOTIFICATION {
-        id notification_id PK
-        id recipient_user_id FK
-        id activity_id FK
-        id application_id FK
-        id offer_id FK
-        id change_id FK
-        id invitation_id FK
-        id report_id FK
-        enum event
-        datetime created_at
-        enum inbox_status
-        enum push_status
-    }
-    REPORT {
-        id report_id PK
-        id reporter_user_id FK
-        id target_user_id FK
-        id activity_id FK
-        enum category
-        text description
-        enum status
-        enum disposition
-        text appeal_reason
-        enum appeal_status
-    }
-    AUDIT_ENTRY {
-        id audit_entry_id PK
-        id actor_user_id FK
-        text operation
-        text target_reference
-        datetime occurred_at
-        enum result
+        bigint blocker_user_id PK,FK
+        bigint blocked_user_id PK,FK
     }
 
-    ACCOUNT ||..o| APP_USER : 绑定
+    ACTIVITY {
+        bigint activity_id PK
+        bigint organizer_user_id FK
+        varchar kind
+        varchar activity_type
+        varchar time_mode
+        timestamptz poll_deadline
+        timestamptz starts_at
+        varchar location
+        integer capacity
+        boolean share_cost
+        varchar status
+        integer arrangement_version
+        integer confirmation_window_minutes
+        timestamptz roster_locked_at
+        varchar unlisting_reason
+    }
+
+    TIME_OPTION {
+        bigint activity_id PK,FK
+        integer option_no PK
+        timestamptz candidate_at
+    }
+
+    TIME_VOTE {
+        bigint activity_id PK,FK
+        bigint voter_user_id PK,FK
+        integer option_no FK
+        timestamptz cast_at
+    }
+
+    APPLICATION {
+        bigint application_id PK
+        bigint activity_id FK
+        bigint user_id FK
+        varchar status
+        varchar status_reason
+        timestamptz submitted_at
+        timestamptz confirmation_deadline
+        timestamptz waitlisted_at
+        boolean was_confirmed_at_lock
+        text withdrawal_reason
+    }
+
+    WAITLIST_OFFER {
+        bigint offer_id PK
+        bigint application_id FK
+        integer arrangement_version
+        timestamptz deadline
+        varchar status
+    }
+
+    ACTIVITY_CHANGE {
+        bigint change_id PK
+        bigint activity_id FK
+        integer version
+        varchar kind
+        timestamptz recorded_at
+        timestamptz previous_start
+        timestamptz new_start
+        varchar previous_location
+        varchar new_location
+    }
+
+    INVITATION {
+        bigint invitation_id PK
+        bigint activity_id FK
+        bigint recipient_user_id FK
+        varchar status
+    }
+
+    ACTIVITY_SETTLEMENT {
+        bigint activity_id PK,FK
+        timestamptz opened_at
+        timestamptz settled_at
+    }
+
+    SETTLEMENT_MEMBER {
+        bigint activity_id PK,FK
+        bigint user_id PK,FK
+        varchar outcome
+    }
+
+    NO_SHOW_VOTE {
+        bigint activity_id PK,FK
+        bigint target_user_id PK,FK
+        bigint initiator_user_id FK
+        timestamptz opened_at
+        varchar status
+    }
+
+    BALLOT {
+        bigint activity_id PK,FK
+        bigint target_user_id PK,FK
+        bigint voter_user_id PK,FK
+        boolean choice
+        timestamptz cast_at
+    }
+
+    REPORT {
+        bigint report_id PK
+        bigint reporter_user_id FK
+        bigint target_user_id FK
+        bigint activity_id FK
+        varchar category
+        text description
+        varchar status
+        varchar disposition
+        text appeal_reason
+        varchar appeal_status
+    }
+
+    AUDIT_ENTRY {
+        bigint audit_entry_id PK
+        bigint actor_user_id FK
+        varchar operation
+        varchar target_reference
+        timestamptz occurred_at
+        varchar result
+    }
+
+    NOTIFICATION_EVENT {
+        bigint event_id PK
+        varchar event
+        varchar business_key
+        bigint activity_id FK
+        bigint application_id FK
+        bigint offer_id FK
+        bigint change_id FK
+        bigint invitation_id FK
+        bigint report_id FK
+    }
+
+    NOTIFICATION {
+        bigint notification_id PK
+        bigint event_id FK
+        bigint recipient_user_id FK
+        timestamptz created_at
+        varchar inbox_status
+        varchar push_status
+        smallint attempts
+        timestamptz next_attempt_at
+        timestamptz lease_until
+    }
+
+    PUSH_ATTEMPT {
+        bigint notification_id PK,FK
+        smallint attempt_no PK
+        timestamptz attempted_at
+        varchar result
+    }
+
+    ACCOUNT |o..o| APP_USER : 绑定
     ACCOUNT ||..o{ SESSION : 签发
-    APP_USER ||--|| PROFILE : 拥有
+    APP_USER ||--o| PROFILE : 可删除资料
     PROFILE ||--o{ PROFILE_FIELD : 配置
+    PROFILE ||--o{ RELATION_GRANT : 授予
+    PROFILE ||--o{ RELATION_GRANT : 获准查看
+    APP_USER ||--o{ BLOCK : 设置屏蔽
+    APP_USER ||--o{ BLOCK : 被屏蔽
 
     APP_USER ||..o{ ACTIVITY : 发起
+    ACTIVITY ||--o{ TIME_OPTION : 发布时固定
+    TIME_OPTION ||..o{ TIME_VOTE : 被选择
+    APP_USER ||--o{ TIME_VOTE : 选择时段
     APP_USER ||..o{ APPLICATION : 申请
     ACTIVITY ||..o{ APPLICATION : 接收报名
     APPLICATION ||..o{ WAITLIST_OFFER : 记录补位邀请
     ACTIVITY ||..o{ ACTIVITY_CHANGE : 记录变更
+    ACTIVITY ||..o{ INVITATION : 发起者邀请
+    APP_USER ||..o{ INVITATION : 收到邀请
 
     ACTIVITY ||--o| ACTIVITY_SETTLEMENT : 生成结算
     ACTIVITY_SETTLEMENT ||--|{ SETTLEMENT_MEMBER : 固定名单
@@ -171,19 +234,16 @@ erDiagram
     NO_SHOW_VOTE ||--o{ BALLOT : 收集表态
     SETTLEMENT_MEMBER ||--o{ BALLOT : 提交表态
 
-    APP_USER ||--o{ BLOCK : 设置屏蔽
-    APP_USER ||--o{ BLOCK : 被屏蔽
-    APP_USER ||..o{ INVITATION : 发出邀请
-    APP_USER ||..o{ INVITATION : 收到邀请
-    APP_USER ||..o{ NOTIFICATION : 接收通知
-    ACTIVITY |o..o{ NOTIFICATION : 关联活动
-    APPLICATION |o..o{ NOTIFICATION : 关联报名
-    WAITLIST_OFFER |o..o{ NOTIFICATION : 关联补位
-    ACTIVITY_CHANGE |o..o{ NOTIFICATION : 关联变更
-    INVITATION |o..o{ NOTIFICATION : 关联邀请
-    REPORT |o..o{ NOTIFICATION : 关联举报
-
     APP_USER ||..o{ REPORT : 提交举报
     APP_USER |o..o{ REPORT : 涉及用户
     ACTIVITY |o..o{ REPORT : 涉及活动
     APP_USER ||..o{ AUDIT_ENTRY : 执行操作
+    ACTIVITY |o..o{ NOTIFICATION_EVENT : 关联活动
+    APPLICATION |o..o{ NOTIFICATION_EVENT : 关联报名
+    WAITLIST_OFFER |o..o{ NOTIFICATION_EVENT : 关联补位
+    ACTIVITY_CHANGE |o..o{ NOTIFICATION_EVENT : 关联变更
+    INVITATION |o..o{ NOTIFICATION_EVENT : 关联邀请
+    REPORT |o..o{ NOTIFICATION_EVENT : 关联举报
+    NOTIFICATION_EVENT ||..o{ NOTIFICATION : 分发
+    APP_USER ||..o{ NOTIFICATION : 接收通知
+    NOTIFICATION ||--o{ PUSH_ATTEMPT : 记录尝试
