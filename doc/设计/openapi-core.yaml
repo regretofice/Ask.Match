@@ -1,16 +1,194 @@
 openapi: "3.1.1"
 info:
-  title: "有问必搭核心报名 API"
-  version: "1.0.0"
-  description: "核心报名接口契约（概要设计定稿）。对应接口文档 §2、§6.3、§7.2–7.4。"
+  title: "有问必搭 M1 API"
+  version: "1.1.0"
+  description: "发布、浏览、详情、申请列表及核心报名四个写接口。"
 security:
   -
     platformSession: []
 paths:
+  "/activities":
+    post:
+      operationId: "publishActivity"
+      summary: "发布指定时间活动"
+      description: "使用 M1 测试身份。开始时间必须晚于服务端当前时间。发布时版本为 1。"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/PublishActivityRequest"
+      responses:
+        "201":
+          description: "活动已发布"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/PublishActivityResult"
+        "400":
+          description: "INVALID_INPUT，参数无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "UNAUTHENTICATED，会话无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "FORBIDDEN，缺少操作权限。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    get:
+      operationId: "listActivities"
+      summary: "浏览活动列表"
+      parameters:
+        -
+          name: "type"
+          in: "query"
+          schema:
+            type: "string"
+        -
+          name: "startFrom"
+          in: "query"
+          schema:
+            type: "string"
+            format: "date-time"
+        -
+          name: "startTo"
+          in: "query"
+          schema:
+            type: "string"
+            format: "date-time"
+        -
+          name: "location"
+          in: "query"
+          schema:
+            type: "string"
+        -
+          name: "feeMode"
+          in: "query"
+          schema:
+            "$ref": "#/components/schemas/FeeMode"
+        -
+          name: "cursor"
+          in: "query"
+          schema:
+            type: "string"
+        -
+          name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: "可见活动分页"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ActivityListResult"
+        "400":
+          description: "INVALID_INPUT，参数无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "UNAUTHENTICATED，会话无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/activities/{activityId}":
+    parameters:
+      -
+        "$ref": "#/components/parameters/ActivityId"
+    get:
+      operationId: "getActivity"
+      summary: "查看活动详情与本人报名"
+      responses:
+        "200":
+          description: "活动详情与本人当前报名"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ActivityDetailResult"
+        "401":
+          description: "UNAUTHENTICATED，会话无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "NOT_FOUND，资源不存在或不可见。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/activities/{activityId}/applications":
     parameters:
       -
         "$ref": "#/components/parameters/ActivityId"
+    get:
+      operationId: "listActivityApplications"
+      summary: "发起者查看申请列表"
+      parameters:
+        -
+          name: "status"
+          in: "query"
+          schema:
+            "$ref": "#/components/schemas/ApplicationStatus"
+        -
+          name: "cursor"
+          in: "query"
+          schema:
+            type: "string"
+        -
+          name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: "申请分页和当前余量"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApplicationListResult"
+        "400":
+          description: "INVALID_INPUT，参数无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "UNAUTHENTICATED，会话无效。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "FORBIDDEN，缺少操作权限。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "NOT_FOUND，资源不存在或不可见。"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
     post:
       operationId: "submitApplication"
       summary: "提交报名或加入候补"
@@ -71,7 +249,7 @@ paths:
     post:
       operationId: "decideApplication"
       summary: "审批报名"
-      description: "仅本活动发起者。一笔事务内核对活动和报名状态、锁定、确认窗口及余量并预留。两笔申请竞逐最后一席时最多一笔 ACCEPTED。另一笔符合候补条件时返回 200 WAITLISTED，否则返回 409 NO_SLOTS。同一已生效决定重试返回原报名当前结果。"
+      description: "仅本活动发起者。一笔事务内核对活动和报名状态、锁定、确认窗口及余量并预留。两笔申请竞逐最后一席时最多一笔 ACCEPTED。另一笔在锁定前返回 200 WAITLISTED，若已到锁定时点则返回 409 ROSTER_LOCKED。同一已生效决定重试返回原报名当前结果。"
       requestBody:
         required: true
         content:
@@ -110,7 +288,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
         "409":
-          description: "活动已取消时返回 ACTIVITY_CANCELLED。其他业务冲突返回 CONFLICT，reason 为 NO_SLOTS、ROSTER_LOCKED、CONFIRMATION_EXPIRED 或 INVALID_STATE。"
+          description: "活动已取消时返回 ACTIVITY_CANCELLED。其他业务冲突返回 CONFLICT，reason 为 ROSTER_LOCKED、CONFIRMATION_EXPIRED 或 INVALID_STATE。"
           content:
             "application/json":
               schema:
@@ -182,7 +360,7 @@ paths:
               "$ref": "#/components/schemas/WaitlistResponseRequest"
       responses:
         "200":
-          description: "返回原报名、当前状态、是否在名单及余量。确认成功为 CONFIRMED，拒绝返回实际处理结果。"
+          description: "返回原报名、当前状态、是否在名单及余量。确认成功为 CONFIRMED，首次拒绝返回 WAITLIST_ENDED，inRoster 为 false。"
           content:
             "application/json":
               schema:
@@ -238,6 +416,278 @@ components:
       schema:
         type: "string"
   schemas:
+    FeeMode:
+      type: "string"
+      enum:
+        - "AA"
+        - "FREE"
+    StatusReason:
+      type:
+        - "string"
+        - "null"
+      enum:
+        - "ROSTER_LOCKED"
+        - "CONFIRMATION_EXPIRED"
+        - "RECONFIRMATION_EXPIRED"
+        - null
+    PublishActivityRequest:
+      type: "object"
+      required:
+        - "type"
+        - "startAt"
+        - "location"
+        - "capacity"
+        - "feeMode"
+      properties:
+        type:
+          type: "string"
+          minLength: 1
+        startAt:
+          type: "string"
+          format: "date-time"
+        location:
+          type: "string"
+          minLength: 1
+        capacity:
+          type: "integer"
+          minimum: 2
+        feeMode:
+          "$ref": "#/components/schemas/FeeMode"
+    PublishActivityResult:
+      type: "object"
+      required:
+        - "activityId"
+        - "type"
+        - "startAt"
+        - "location"
+        - "capacity"
+        - "remainingSlots"
+        - "feeMode"
+        - "activityStatus"
+        - "arrangementVersion"
+        - "rosterLocked"
+        - "rosterLockAt"
+        - "canJoinWaitlist"
+        - "requestId"
+      properties:
+        activityId:
+          type: "string"
+        type:
+          type: "string"
+        startAt:
+          type: "string"
+          format: "date-time"
+        location:
+          type: "string"
+        capacity:
+          type: "integer"
+          minimum: 2
+        remainingSlots:
+          type: "integer"
+          minimum: 0
+        feeMode:
+          "$ref": "#/components/schemas/FeeMode"
+        activityStatus:
+          type: "string"
+          enum:
+            - "SCHEDULED"
+            - "IN_PROGRESS"
+            - "ENDED"
+            - "CANCELLED"
+        arrangementVersion:
+          "$ref": "#/components/schemas/ArrangementVersion"
+        rosterLocked:
+          type: "boolean"
+        rosterLockAt:
+          type: "string"
+          format: "date-time"
+        canJoinWaitlist:
+          type: "boolean"
+        requestId:
+          type: "string"
+    ActivitySummary:
+      type: "object"
+      required:
+        - "activityId"
+        - "type"
+        - "startAt"
+        - "location"
+        - "capacity"
+        - "remainingSlots"
+        - "feeMode"
+      properties:
+        activityId:
+          type: "string"
+        type:
+          type: "string"
+        startAt:
+          type: "string"
+          format: "date-time"
+        location:
+          type: "string"
+        capacity:
+          type: "integer"
+          minimum: 2
+        remainingSlots:
+          type: "integer"
+          minimum: 0
+        feeMode:
+          "$ref": "#/components/schemas/FeeMode"
+    ActivityListResult:
+      type: "object"
+      required:
+        - "items"
+        - "nextCursor"
+        - "requestId"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/ActivitySummary"
+        nextCursor:
+          type:
+            - "string"
+            - "null"
+        requestId:
+          type: "string"
+    VisibleUser:
+      type: "object"
+      required:
+        - "userId"
+        - "nickname"
+        - "noShowCount"
+      properties:
+        userId:
+          type: "string"
+        nickname:
+          type: "string"
+        noShowCount:
+          type: "integer"
+          minimum: 0
+    OwnApplication:
+      type: "object"
+      required:
+        - "applicationId"
+        - "status"
+        - "inRoster"
+        - "confirmationDeadline"
+      properties:
+        applicationId:
+          type: "string"
+        status:
+          "$ref": "#/components/schemas/ApplicationStatus"
+        statusReason:
+          "$ref": "#/components/schemas/StatusReason"
+        inRoster:
+          type: "boolean"
+        confirmationDeadline:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+    ActivityDetailResult:
+      type: "object"
+      required:
+        - "activityId"
+        - "type"
+        - "startAt"
+        - "location"
+        - "capacity"
+        - "remainingSlots"
+        - "feeMode"
+        - "activityStatus"
+        - "arrangementVersion"
+        - "rosterLocked"
+        - "rosterLockAt"
+        - "canJoinWaitlist"
+        - "organizer"
+        - "confirmedParticipants"
+        - "myApplication"
+        - "requestId"
+      properties:
+        activityId:
+          type: "string"
+        type:
+          type: "string"
+        startAt:
+          type: "string"
+          format: "date-time"
+        location:
+          type: "string"
+        capacity:
+          type: "integer"
+          minimum: 2
+        remainingSlots:
+          type: "integer"
+          minimum: 0
+        feeMode:
+          "$ref": "#/components/schemas/FeeMode"
+        activityStatus:
+          type: "string"
+          enum:
+            - "SCHEDULED"
+            - "IN_PROGRESS"
+            - "ENDED"
+            - "CANCELLED"
+        arrangementVersion:
+          "$ref": "#/components/schemas/ArrangementVersion"
+        rosterLocked:
+          type: "boolean"
+        rosterLockAt:
+          type: "string"
+          format: "date-time"
+        canJoinWaitlist:
+          type: "boolean"
+        organizer:
+          "$ref": "#/components/schemas/VisibleUser"
+        confirmedParticipants:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/VisibleUser"
+        myApplication:
+          oneOf:
+            -
+              "$ref": "#/components/schemas/OwnApplication"
+            -
+              type: "null"
+        requestId:
+          type: "string"
+    ApplicationListItem:
+      type: "object"
+      required:
+        - "applicationId"
+        - "status"
+        - "applicant"
+      properties:
+        applicationId:
+          type: "string"
+        status:
+          "$ref": "#/components/schemas/ApplicationStatus"
+        statusReason:
+          "$ref": "#/components/schemas/StatusReason"
+        applicant:
+          "$ref": "#/components/schemas/VisibleUser"
+    ApplicationListResult:
+      type: "object"
+      required:
+        - "items"
+        - "remainingSlots"
+        - "nextCursor"
+        - "requestId"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/ApplicationListItem"
+        remainingSlots:
+          type: "integer"
+          minimum: 0
+        nextCursor:
+          type:
+            - "string"
+            - "null"
+        requestId:
+          type: "string"
     ApplicationStatus:
       type: "string"
       enum:
@@ -247,6 +697,7 @@ components:
         - "REJECTED"
         - "WAITLISTED"
         - "WAITLIST_OFFERED"
+        - "WAITLIST_ENDED"
         - "PENDING_RECONFIRMATION"
         - "WITHDRAWN"
         - "EXPIRED"
@@ -318,6 +769,8 @@ components:
           description: "活动标识"
         status:
           "$ref": "#/components/schemas/ApplicationStatus"
+        statusReason:
+          "$ref": "#/components/schemas/StatusReason"
         remainingSlots:
           type: "integer"
           minimum: 0
@@ -352,6 +805,8 @@ components:
           description: "活动标识"
         status:
           "$ref": "#/components/schemas/ApplicationStatus"
+        statusReason:
+          "$ref": "#/components/schemas/StatusReason"
         remainingSlots:
           type: "integer"
           minimum: 0

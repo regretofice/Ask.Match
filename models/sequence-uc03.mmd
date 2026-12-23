@@ -26,9 +26,9 @@ sequenceDiagram
                     alt 名单锁定前仍有剩余名额
                         Activity->>Application: 原申请转为「已接受」，预留一个名额并计算确认截止时间
                         Note over Activity,Application: 默认 24 小时，可设 0.5 小时至 7 天<br/>截止取申请时刻加设定时限与开始前 5 分钟中的较早者<br/>开始前 1 小时内申请再受申请后 30 分钟上限约束
-                    else 【候补】锁定前名额已满且允许该申请候补
+                    else 【候补】锁定前名额已满
                         Activity->>Application: 原申请由「已提交」转为「候补中」并入队
-                    else 已锁定或名额已满且不可候补
+                    else 已锁定
                         Note over Activity,Application: 本笔接受失败，返回原报名的当前状态
                     end
                     Application-->>Activity: 返回本笔处理结果及剩余名额
@@ -65,8 +65,8 @@ sequenceDiagram
         Note over Activity,Application: 有候补者时触发下方队首递补
     end
 
-    opt 【候补】名单未锁定，名额已满且新申请符合候补条件
-        Student->>Activity: 提交候补申请（入口规则待评审）
+    opt 【候补】名单未锁定且名额已满
+        Student->>Activity: 提交候补申请
         Activity->>Application: 建立唯一报名，置为「候补中」并按提交顺序入队
         Activity-->>Student: 告知已进入候补
     end
@@ -87,18 +87,18 @@ sequenceDiagram
                 end
             end
         else 获邀者超时未响应
-            Activity->>Application: 锁定前自动顺延给下一位符合条件的候补者
+            Activity->>Application: 结束本次邀请并退出候补，锁定前顺延下一位
             Note over Activity,Waitlisted: 再次发起队首递补，候补超时不计失约
         else 获邀者主动拒绝
             Waitlisted->>Activity: 拒绝补位
-            Activity->>Application: 按候补规则顺延给下一位
+            Activity->>Application: 结束本次邀请并退出候补，锁定前顺延下一位
         end
     end
 
     opt 【确认】到达活动开始前 5 分钟
         critical 锁定已确认名单并固定名额
             Activity->>Application: 停止新增申请和候补，锁定当前「已确认」名单
-            Activity->>Application: 将仍待确认或候补顺延中的报名置为失效
+            Activity->>Application: 将已提交、待确认及仍在候补中的报名置为失效
         end
         loop 每笔在锁定时自动失效的报名
             Activity->>Notification: 生成报名失效通知
