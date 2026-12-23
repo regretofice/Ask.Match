@@ -454,47 +454,42 @@
 **模型元素写法**：使用 `类.操作()` 或 `类.属性`，名称以[详细版类图](../../models/class-diagram-detailed.mmd)为准，[精简版类图](../../models/class-diagram.mmd)沿用相同名称并省略部分细节。状态取自[报名状态图](../../models/state-application.mmd)和[活动状态图](../../models/state-activity.mmd)，`seq-ucXX` 对应 `models/sequence-ucXX.mmd`。
 
 本次核对采用 [v1.1 评审结论](评审记录.md)、[UC-02/03 复核](https://github.com/regretofice/Ask.Match/pull/55)和 [UC-04/08 复核](https://github.com/regretofice/Ask.Match/pull/54)。课堂类图使用中文职责名，详细类图保留英文操作签名。
+
+模型与测试引用按[第 6 课决议](第6课讨论决议.md)及 [#68](https://github.com/regretofice/Ask.Match/issues/68) 同步，正文基线仍为 v1.1。差异见[模型自检](../设计/模型与追溯自检.md)。
+
 | 需求 | 用例 | 模型元素 | 测试用例 | 证据 |
 |---|---|---|---|---|
 | [US-01](https://github.com/regretofice/Ask.Match/issues/19) | [UC-02](#uc-02)、[UC-07](#uc-07) | `Activity.search()`、`Activity.findTemporaryMatches()` | — | EV-S05-Q03、EV-S09-Q12、EV-S11-Q03 |
-| [US-02](https://github.com/regretofice/Ask.Match/issues/20) | [UC-01](#uc-01) | `Activity.publish()`、`Activity.kind`、`Activity.shareCost` | — | EV-S06-Q12、EV-S09-Q02、EV-S10-Q11 |
+| [US-02](https://github.com/regretofice/Ask.Match/issues/20) | [UC-01](#uc-01) | `Activity.publish()`、`Activity.kind`、`Activity.shareCost` | [M01](../../test/测试计划.md) | EV-S06-Q12、EV-S09-Q02、EV-S10-Q11 |
 | [US-03](https://github.com/regretofice/Ask.Match/issues/21) | [UC-03](#uc-03)、[UC-06](#uc-06) | `Profile.viewFor()`、`User.currentNoShowCount`、`Application.accept()`、`Application.reject()` | — | EV-S01-Q09、EV-S09-Q09、EV-S03-Q09；失约次数由团队确定 |
 | [US-04](https://github.com/regretofice/Ask.Match/issues/22) | [UC-02](#uc-02) | `Activity.search()` | — | EV-S11-Q03、EV-S10-Q01 为方向性证据，筛选需求待验证 |
-| [US-05](https://github.com/regretofice/Ask.Match/issues/9) | [UC-01](#uc-01) | `Activity.commonAvailableSlots()` | — | EV-S01-Q04、EV-S04-Q11、EV-S06-Q04 |
+| [US-05](https://github.com/regretofice/Ask.Match/issues/9) | [UC-01](#uc-01) | `Activity.publishTimeOptions()`、`TimeOption`、`TimeVote.cast()` | — | EV-S01-Q04、EV-S04-Q11、EV-S06-Q04 |
 | [US-06](https://github.com/regretofice/Ask.Match/issues/11) | [UC-04](#uc-04)、[UC-05](#uc-05) | `Activity.changeSchedule()`、`ActivityChange`、`Application.requireReconfirmation()`、`Notification.createFor()`、`seq-uc04` | — | EV-S06-Q04、EV-S07-Q08、EV-S08-Q08 |
-| [US-07](https://github.com/regretofice/Ask.Match/issues/12) | [UC-02](#uc-02)、[UC-03](#uc-03) | `Application.status`、`seq-uc02`、`seq-uc03` | — | EV-S01-Q07、EV-S05-Q07、EV-S09-Q07 |
-| [US-08](https://github.com/regretofice/Ask.Match/issues/28) | [UC-02](#uc-02)、[UC-03](#uc-03)、[UC-04](#uc-04) | `Application.status`、`Application.accept()`、`Application.confirm()`、`Application.requireReconfirmation()`；报名状态：已提交／已接受／已确认／待重新确认 | — | EV-S05-Q07、EV-S06-Q07、EV-S09-Q07、EV-S01-S04-归纳2 |
-| [US-09](https://github.com/regretofice/Ask.Match/issues/29) | [UC-03](#uc-03) | `Activity.remainingSlots()`、`Activity.advanceWaitlist()`、`Application.expireConfirmation()`；报名状态：候补中 | — | EV-S06-补充-S02、EV-S01-Q08 |
+| [US-07](https://github.com/regretofice/Ask.Match/issues/12) | [UC-02](#uc-02)、[UC-03](#uc-03) | `Application.status`、`seq-uc02`、`seq-uc03` | [M05](../../test/测试计划.md) | EV-S01-Q07、EV-S05-Q07、EV-S09-Q07 |
+| [US-08](https://github.com/regretofice/Ask.Match/issues/28) | [UC-02](#uc-02)、[UC-03](#uc-03)、[UC-04](#uc-04) | `Application.status`、`Application.accept()`、`Application.confirm()`、`Application.requireReconfirmation()`；报名状态：已提交／已接受／已确认／待重新确认 | [M02–M05](../../test/测试计划.md) | EV-S05-Q07、EV-S06-Q07、EV-S09-Q07、EV-S01-S04-归纳2 |
+| [US-09](https://github.com/regretofice/Ask.Match/issues/29) | [UC-03](#uc-03) | `Activity.remainingSlots()`、`Activity.advanceWaitlist()`、`Application.expireConfirmation()`；报名状态：候补中 | [M06](../../test/测试计划.md) | EV-S06-补充-S02、EV-S01-Q08 |
 | [US-10](https://github.com/regretofice/Ask.Match/issues/30) | [UC-03](#uc-03) | `Application.offerWaitlistSpot()`、`WaitlistOffer.respond()`、`Notification.createFor()`；报名状态：待确认补位 | — | EV-S06-补充-S02、EV-S09-Q08 |
-| [US-11](https://github.com/regretofice/Ask.Match/issues/31) | [UC-02](#uc-02)、[UC-03](#uc-03) | `Block.findRosterConflicts()`、`seq-uc02`、`seq-uc03`；提示范围待确认 | — | EV-S05-补充、EV-S09-补充 |
+| [US-11](https://github.com/regretofice/Ask.Match/issues/31) | [UC-02](#uc-02)、[UC-03](#uc-03) | `Block.findRosterConflicts()`、`seq-uc02`、`seq-uc03`；只提示设置屏蔽的申请者本人 | — | EV-S05-补充、EV-S09-补充 |
 | [US-12](https://github.com/regretofice/Ask.Match/issues/8) | [UC-04](#uc-04) | `Application.withdraw()`、`Activity.advanceWaitlist()`、`seq-uc04`；报名状态：已退出 | — | EV-S01-Q08、EV-S09-Q08 |
 | [US-13](https://github.com/regretofice/Ask.Match/issues/10) | [UC-04](#uc-04) | `Activity.capacity`、`Activity.remainingSlots()`、`Application.status` | — | EV-S05-Q08、EV-S09-Q08 |
 | [US-14](https://github.com/regretofice/Ask.Match/issues/14) | [UC-04](#uc-04)、[UC-05](#uc-05) | `Activity.changeSchedule()`、`Activity.cancel()`、`Application.markActivityCancelled()`、`Notification.createFor()`、`seq-uc04`；活动状态：已取消 | — | EV-S06-Q04、EV-S08-Q08、EV-S04-Q08 |
-| [US-15](https://github.com/regretofice/Ask.Match/issues/24) | [UC-02](#uc-02)、[UC-03](#uc-03)、[UC-05](#uc-05) | `Notification.createFor()`、`Notification.inboxStatus`、`Notification.pushStatus` | — | EV-S05-Q10、EV-S05-Q11、EV-S07-Q11、EV-S08-Q10 |
+| [US-15](https://github.com/regretofice/Ask.Match/issues/24) | [UC-02](#uc-02)、[UC-03](#uc-03)、[UC-05](#uc-05) | `Notification.createFor()`、`Notification.inboxStatus`、`Notification.pushStatus` | [M02、M03、M10](../../test/测试计划.md) | EV-S05-Q10、EV-S05-Q11、EV-S07-Q11、EV-S08-Q10 |
 | [US-16](https://github.com/regretofice/Ask.Match/issues/25) | [UC-05](#uc-05) | `Invitation.decline()`、`Notification.createFor()` | — | EV-S05-补充、[EV-S06-补充](../调研报告/有问必搭_调研回答整理_S05-S09.md#s06-线上会议受访者) |
 | [US-17](https://github.com/regretofice/Ask.Match/issues/26) | [UC-05](#uc-05) | `Notification.createFor()`、`PushService.send()` | — | EV-S06-Q04、[EV-S08-Q07](../调研报告/有问必搭_调研回答整理_S05-S09.md#s08-线上会议受访者) |
 | [US-18](https://github.com/regretofice/Ask.Match/issues/16) | [UC-06](#uc-06) | `Profile.updateVisibility()`、`Profile.viewFor()`、`User.currentNoShowCount` | — | EV-S03-Q09、EV-S09-Q09、[EV-S08-Q09](../调研报告/有问必搭_调研回答整理_S05-S09.md#s08-线上会议受访者)；强制展示例外由团队确定 |
-| [US-19](https://github.com/regretofice/Ask.Match/issues/17) | [UC-06](#uc-06) | `Profile.relationshipWith()`、`Relation.kind`；来源与可见范围待验证 | — | EV-S05-Q06、EV-S05-Q09、EV-S06-Q09、EV-S07-Q12 |
+| [US-19](https://github.com/regretofice/Ask.Match/issues/17) | [UC-06](#uc-06) | `Profile.relationshipWith()`、`Relation.kind`；仅平台共同活动，按公开或授权范围展示 | — | EV-S05-Q06、EV-S05-Q09、EV-S06-Q09、EV-S07-Q12 |
 | [US-20](https://github.com/regretofice/Ask.Match/issues/13) | [UC-07](#uc-07) | `Activity.findTemporaryMatches()`、`Activity.kind` | — | EV-S12-Q03、EV-S12-Q11，方向性佐证 |
-| [US-21](https://github.com/regretofice/Ask.Match/issues/23) | [UC-08](#uc-08) | `Account.register()`、`Account.signIn()`、`CampusSSO.verifyStudentIdentity()`、`seq-uc08` | — | EV-O01-Q1，统一身份认证由团队选定 |
+| [US-21](https://github.com/regretofice/Ask.Match/issues/23) | [UC-08](#uc-08) | `Account.register()`、`Account.signIn()`、`CampusSSO.verifyStudentIdentity()`、`seq-uc08` | [A01–A08](../../test/账户与数据约束验证.md) | EV-O01-Q1，统一身份认证由团队选定 |
 | [US-22](https://github.com/regretofice/Ask.Match/issues/15) | [UC-03](#uc-03)、[UC-09](#uc-09) | `Activity.unlistIfEligible()`、`Activity.unlistingReason`、`Activity.remainingSlots()`、`Activity.lockRoster()` | — | EV-O01-Q3 |
 | [US-23](https://github.com/regretofice/Ask.Match/issues/27) | [UC-10](#uc-10)、[UC-11](#uc-11) | `Report.submit()`、`Report.status`、`Report.disposition`、`Report.decideDisposition()` | — | EV-O01-Q2 |
 | [US-24](https://github.com/regretofice/Ask.Match/issues/18) | [UC-11](#uc-11) | `User.hasOperationsAccess()`、`Profile.viewFor()`、`Report.status`、`Activity.kind`、`AuditEntry.record()` | — | EV-O01-Q3 |
-| [US-25](用户故事清单.md#us-25-rules)（[Issue #45](https://github.com/regretofice/Ask.Match/issues/45)） | [UC-12](#uc-12)、[UC-02](#uc-02)、[UC-03](#uc-03)、[UC-04](#uc-04)、[UC-06](#uc-06)、[UC-09](#uc-09) | `Activity.start()`、`SettlementMember.outcome`、`ActivitySettlement.openNoShowVote()`、`NoShowVote.cast()` 与 `Ballot`、`ActivitySettlement.endEarly()` / `ActivitySettlement.endAutomatically()`、`NoShowVote.resolve()`、`User.recordNoShow()` / `User.recordFulfillment()`、`Profile.viewFor()` 与 `User.currentNoShowCount`、`Activity.cancel()`、`Activity.unlistIfEligible()`；活动状态：已结束 | — | [团队决策记录：活动失约投票、履约抵消与展示](证据索引.md#decision-activity-no-show) |
-| [NFR-01](https://github.com/regretofice/Ask.Match/issues/33) | [UC-02](#uc-02)、[UC-03](#uc-03) | `Activity.submitApplication()`、`Activity.remainingSlots()`、`Activity.lockRoster()`、`Application.accept()`、`Application.confirm()`、`seq-uc03` | — | EV-S06-补充-S02，性能指标由团队设定 |
-| [NFR-02](https://github.com/regretofice/Ask.Match/issues/34) | [UC-02](#uc-02)、[UC-03](#uc-03)、[UC-06](#uc-06)、[UC-08](#uc-08)、[UC-11](#uc-11) | `Profile.viewFor()`、`User.currentNoShowCount`、`Account.passwordHash`、`Account.studentIdHash`、`Account.close()`、`Session.refreshExpiry()`、`Profile.viewContactWithAuthorization()`、`AuditEntry.record()`、`seq-uc08` | — | EV-S03-Q09、EV-S09-Q09、EV-O01-Q1，安全措施及失约次数可见规则由团队设定 |
-| [NFR-03](https://github.com/regretofice/Ask.Match/issues/35) | [UC-01](#uc-01)、[UC-02](#uc-02)、[UC-03](#uc-03)、[UC-08](#uc-08)、[UC-10](#uc-10) | `Activity.submitApplication()`、`Application.status`、`FormDraft.saveInput()`、`FormDraft.restoreInput()`、`seq-uc02` | — | EV-S05-Q10，重试与草稿恢复规则由团队设定 |
-| [NFR-04](https://github.com/regretofice/Ask.Match/issues/36) | [UC-04](#uc-04)、[UC-05](#uc-05) | `ActivityChange`、`Notification.inboxStatus`、`Notification.pushStatus`、`Notification.retryPush()`、`PushService.send()` | — | EV-S06-Q04、[EV-S08-Q07](../调研报告/有问必搭_调研回答整理_S05-S09.md#s08-线上会议受访者)，时限由团队设定 |
+| [US-25](用户故事清单.md#us-25-rules)（[Issue #45](https://github.com/regretofice/Ask.Match/issues/45)） | [UC-12](#uc-12)、[UC-02](#uc-02)、[UC-03](#uc-03)、[UC-04](#uc-04)、[UC-06](#uc-06)、[UC-09](#uc-09) | `Activity.start()`、`SettlementMember.outcome`、`ActivitySettlement.openNoShowVote()`、`NoShowVote.cast()` 与 `Ballot`、`ActivitySettlement.endEarly()` / `ActivitySettlement.endAutomatically()`、`NoShowVote.resolve()`、`User.recordNoShow()` / `User.recordFulfillment()`、`Profile.viewFor()` 与 `User.currentNoShowCount`、`Activity.cancel()`、`Activity.unlistIfEligible()`；活动状态：已结束 | [D10–D13](../../test/账户与数据约束验证.md) | [团队决策记录：活动失约投票、履约抵消与展示](证据索引.md#decision-activity-no-show) |
+| [NFR-01](https://github.com/regretofice/Ask.Match/issues/33) | [UC-02](#uc-02)、[UC-03](#uc-03) | `Activity.submitApplication()`、`Activity.remainingSlots()`、`Activity.lockRoster()`、`Application.accept()`、`Application.confirm()`、`seq-uc03` | [M06、N01](../../test/测试计划.md) | EV-S06-补充-S02，性能指标由团队设定 |
+| [NFR-02](https://github.com/regretofice/Ask.Match/issues/34) | [UC-02](#uc-02)、[UC-03](#uc-03)、[UC-06](#uc-06)、[UC-08](#uc-08)、[UC-11](#uc-11) | `Profile.viewFor()`、`User.currentNoShowCount`、`Account.passwordHash`、`Account.studentIdHash`、`Account.close()`、`Session.refreshExpiry()`、`Profile.viewContactWithAuthorization()`、`AuditEntry.record()`、`seq-uc08` | [N02、N07、N08](../../test/测试计划.md) | EV-S03-Q09、EV-S09-Q09、EV-O01-Q1，安全措施及失约次数可见规则由团队设定 |
+| [NFR-03](https://github.com/regretofice/Ask.Match/issues/35) | [UC-01](#uc-01)、[UC-02](#uc-02)、[UC-03](#uc-03)、[UC-08](#uc-08)、[UC-10](#uc-10) | `Activity.submitApplication()`、`Application.status`、`FormDraft.saveInput()`、`FormDraft.restoreInput()`、`seq-uc02` | [N03、N04](../../test/测试计划.md) | EV-S05-Q10，重试与草稿恢复规则由团队设定 |
+| [NFR-04](https://github.com/regretofice/Ask.Match/issues/36) | [UC-04](#uc-04)、[UC-05](#uc-05) | `ActivityChange`、`Notification.inboxStatus`、`Notification.pushStatus`、`Notification.retryPush()`、`PushService.send()` | [N05、N06](../../test/测试计划.md) | EV-S06-Q04、[EV-S08-Q07](../调研报告/有问必搭_调研回答整理_S05-S09.md#s08-线上会议受访者)，时限由团队设定 |
 
-测试用例列在测试设计阶段补入 `TC-xx` 编号。
-
-**仍需评审的业务口径**
-
-| 需求 | 模型落点 | 待确认 |
-|---|---|---|
-| US-11 名单冲突提示 | `Block.findRosterConflicts()` | 是否仅提示设置屏蔽的本人，以及是否提示发起者 |
-| US-16 婉拒而不拉黑 | `Invitation.decline()` 与 `Notification.createFor()` | 邀请来源和接口字段随设计评审确定 |
-| US-19 关系线 | `Profile.relationshipWith()` 与 `Relation` | 共同好友、同班或同社团的数据来源及展示权限，确认后再决定存储方式 |
+测试列链接到[测试计划](../../test/测试计划.md)或[账户与数据约束验证](../../test/账户与数据约束验证.md)。编号表示设计关联，执行状态以测试记录为准。“—”表示尚未建立直接对应。
 
 <a name="acceptance"></a>
 

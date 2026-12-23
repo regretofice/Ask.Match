@@ -1,10 +1,10 @@
-%% 依据 doc/需求/SRS.md v1.1 定稿。第 7.1 节使用本图的类名、属性名与操作名。
-%% UC-01 Activity.publish()、Activity.commonAvailableSlots()、FormDraft（NFR-03）
+%% 依据 doc/需求/SRS.md v1.1 与第 6 课决议（#68）。第 7.1 节使用本图的类名、属性名与操作名。
+%% UC-01 Activity.publish()、TimeOption、TimeVote.cast()、FormDraft（NFR-03）
 %% UC-02 Activity.search()、Activity.submitApplication()、Profile.viewFor()、Notification.createFor()、Block.findRosterConflicts()（US-11）、FormDraft（NFR-03）
 %% UC-03 Application.accept()、Application.reject()、Application.confirm()、Application.offerWaitlistSpot()、Application.expireConfirmation()、Activity.remainingSlots()、Activity.advanceWaitlist()、Activity.lockRoster()、Block.findRosterConflicts()（US-11）
 %% UC-04 Activity.changeSchedule()、Activity.cancel()、ActivityChange、Application.requireReconfirmation()、Application.expireReconfirmation()、Application.markActivityCancelled()、Application.withdraw()
 %% UC-05 Notification.createFor()、Notification.retryPush()、PushService.send()、Invitation.decline()（US-16）
-%% UC-06 Profile.viewFor()、Profile.updateVisibility()、Profile.relationshipWith()、Relation（US-19，待验证）
+%% UC-06 Profile.viewFor()、Profile.updateVisibility()、Profile.relationshipWith()、Relation（US-19）
 %% UC-07 Activity.findTemporaryMatches()、Activity.kind
 %% UC-08 Account.register()、Account.signIn()、Account.changePassword()、Account.resetPassword()、Account.close()、Session、CampusSSO
 %% UC-09 Activity.unlistIfEligible()、Activity.remainingSlots()
@@ -15,7 +15,7 @@
 classDiagram
     direction TB
     accTitle: 有问必搭领域类图
-    accDescr: 依据 SRS v1.1，覆盖发布、报名、通知、资料、账户、运营和失约结算等 12 个用例。
+    accDescr: 依据 SRS v1.1 与第 6 课决议，覆盖发布、报名、通知、资料、账户、运营和失约结算等 12 个用例。
 
     class User["User · 用户"] {
         -UserId id
@@ -64,6 +64,8 @@ classDiagram
     class Activity["Activity · 活动"] {
         -ActivityKind kind
         -ActivityType type
+        -TimeMode timeMode
+        -int arrangementVersion
         -DateTime startsAt
         -String location
         -int capacity
@@ -73,7 +75,8 @@ classDiagram
         -ActivityStatus status
         -UnlistingReason unlistingReason
         +publish()
-        +commonAvailableSlots()
+        +publishTimeOptions(options, deadline)
+        +resolveStartTime(at)
         +search(filters)$
         +findTemporaryMatches(type, timeSlot)$
         +submitApplication(applicant) Application
@@ -85,6 +88,16 @@ classDiagram
         +unlistIfEligible(at)
         +unlist(reason)
         +start(at) ActivitySettlement
+    }
+
+    class TimeOption["TimeOption · 候选时间"] {
+        -int optionNo
+        -DateTime candidateAt
+    }
+
+    class TimeVote["TimeVote · 时间选择"] {
+        -DateTime castAt
+        +cast(voter, option)
     }
 
     class Application["Application · 参加申请"] {
@@ -146,7 +159,7 @@ classDiagram
         +decline(recipient)
     }
 
-    class Relation["Relation · 关系线（待验证）"] {
+    class Relation["Relation · 共同活动关系线"] {
         <<value object>>
         -RelationKind kind
     }
@@ -205,13 +218,16 @@ classDiagram
         -DateTime castAt
     }
 
-    User "1" *-- "1" Profile : 个人资料
-    Account "1" -- "0..1" User : 绑定用户
+    User "1" *-- "0..1" Profile : 个人资料
+    Account "0..1" -- "0..1" User : 绑定用户
     Account "1" *-- "0..*" Session : 登录会话
     Account ..> CampusSSO : 注册和找回密码
 
     User "1" -- "0..*" Activity : 发起
     User "1" -- "0..*" Application : 提交
+    Activity "1" *-- "0..*" TimeOption : 发布时固定
+    TimeOption "1" -- "0..*" TimeVote : 获选
+    User "1" -- "0..*" TimeVote : 选择
     Activity "1" *-- "0..*" Application : 参加申请
     Application "1" *-- "0..*" WaitlistOffer : 补位邀请记录
     Activity "1" *-- "0..*" ActivityChange : 变更记录
@@ -222,7 +238,7 @@ classDiagram
     User "1" -- "0..*" Block : 设置屏蔽
     User "1" -- "0..*" Block : 被屏蔽
     Activity ..> Block : 检查名单冲突
-    User "1" -- "0..*" Invitation : 发出
+    Activity "1" -- "0..*" Invitation : 发起者发出
     User "1" -- "0..*" Invitation : 收到
     Invitation ..> Notification : 婉拒时通知邀请方
     Profile ..> Relation : 展示关系线
@@ -243,14 +259,16 @@ classDiagram
     NoShowVote "1" *-- "0..*" Ballot : 有效表态
     Ballot "0..*" --> "1" SettlementMember : 投票者
 
-    note for Activity "UC-03：开始前 5 分钟锁定已确认名单和名额，待确认或候补顺延的报名失效并通知。\nUC-04：开始前软取消，详情、报名及历史记录可查。\nUC-09：下架仅影响招募列表，结算名单内的成员仍可进入。"
-    note for Application "UC-02：同一活动同一申请人只有一份报名，重试返回原记录的当前状态。\nUC-03：接受时原子校验并预留一席，确认沿用该席位。候补超时自动顺延，不计失约。\nUC-04：软取消后所有报名统一为「活动已取消」，不再接受申请、候补或确认。"
+    note for Account "UC-08：关闭后删除资料、解除用户绑定，匿名保留历史。学号哈希仅用于防重注册。"
+    note for Activity "锁定时未审批申请失效并通知，锁定后禁止改期改地点。\nUC-03：开始前 5 分钟锁定已确认名单和名额，待确认或候补顺延的报名失效并通知。\nUC-04：开始前软取消，详情、报名及历史记录可查。\nUC-09：下架仅影响招募列表，结算名单内的成员仍可进入。"
+    note for Application "UC-02：同一活动同一申请人只有一份报名，重试返回原记录的当前状态。\nUC-03：满员且未锁定自动开放候补。接受时原子校验并预留一席，确认沿用该席位。候补拒绝或超时退出队列并自动顺延，不计失约。\nUC-04：软取消后所有报名统一为「活动已取消」，不再接受申请、候补或确认。"
+    note for TimeOption "US-05：指定时间或发布时一次给出全部候选，发布后不追加。"
     note for WaitlistOffer "UC-03：每次补位在原报名上记录 offerId、截止时间和安排版本，以校验答复是否对应本次邀请。"
     note for FormDraft "NFR-03：发布、报名或举报因登录过期中断时，重新登录后恢复未提交的输入。"
     note for Profile "UC-02：申请前展示发起者及当前已确认者的失约次数。\nUC-03：审批前展示申请者的失约次数。\nUC-06：资料中始终展示该次数（含 0）；确认前不下发联系方式。"
-    note for Block "US-11：有方向的用户屏蔽关系。名单冲突只作提示，提示对象待确认。"
-    note for Invitation "US-16：由受邀者婉拒，并向邀请方发送「暂不参加」。婉拒不创建屏蔽关系。"
-    note for Relation "US-19：展示共同好友、同班或同社团。数据来源、可见范围和存储方式待验证。"
+    note for Block "US-11：名单冲突只提示设置屏蔽的申请者本人。"
+    note for Invitation "US-16：仅活动发起者可邀请。婉拒不要求理由，通知邀请人「暂不参加」，不产生屏蔽。"
+    note for Relation "US-19：仅查询平台共同活动，按本人公开或授权范围展示。"
     note for ActivitySettlement "开始时固定发起者与已确认参与者。\n满 24 小时自动结束，仅结算一次。\n针对发起者的投票待结算时禁止提前结束。"
     note for NoShowVote "发起、被投票及表态者均来自同一结算名单；发起者与被投票者不同。\n每场活动对同一人仅发起一次，被投票者不能为自己表态。\n每名有资格的成员只表态一次，发起投票不自动产生表态。\n同意票门槛为全名单人数的一半（向上取整）。"
     note for User "US-25：仅失约次数大于 0 时累计履约进度，每两次抵消一次失约，归零时清空进度。"

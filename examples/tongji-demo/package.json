@@ -1,0 +1,10 @@
+{
+  "name": "tongji-login-demo",
+  "private": true,
+  "scripts": {
+    "start": "node tongji.cjs",
+    "test": "node --test tongji.test.cjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "playwright-core": "1.62.1" }
+}

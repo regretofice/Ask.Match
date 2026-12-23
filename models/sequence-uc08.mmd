@@ -9,7 +9,7 @@ sequenceDiagram
     participant Store as 账户库
     participant Session as 会话管理
 
-    Note over Page,SSO: M1 使用测试身份。下列校园认证交互为正式接入设计，凭据形态待校方确认
+    Note over Page,SSO: M1 使用测试身份。下列校园认证交互为正式接入设计，项目授权与学籍字段待校方确认
     Note over Page,SSO: 校园账号密码只在校方页面输入，平台不记录认证凭据或持久化认证原文
     rect rgb(240, 248, 255)
         Note over Student,Session: UC-08 注册
@@ -62,13 +62,13 @@ sequenceDiagram
         Account->>Store: 查询账号、失败次数与锁定期限
         Store-->>Account: 返回账号状态和密码哈希
         alt 账号仍在锁定期
-            Account-->>Page: 拒绝登录并提示剩余锁定时间
-            Page-->>Student: 展示锁定提示
+            Account-->>Page: 拒绝登录，不延长锁定
+            Page-->>Student: 提示登录失败，请稍后重试
         else 可尝试登录
             Account->>Account: 校验输入密码与存储哈希
             alt 密码错误
                 Account->>Store: 记录失败次数；第 5 次锁定 15 分钟
-                Account-->>Page: 返回登录失败或锁定提示
+                Account-->>Page: 返回统一登录失败提示
                 Page-->>Student: 提示重试或等待解锁
             else 密码正确
                 Account->>Store: 清除失败计数
@@ -141,7 +141,8 @@ sequenceDiagram
                     Page-->>Student: 提示重新认证或修改新密码
                 else 新密码有效
                     Account->>Account: 生成新的 Argon2id 加盐哈希
-                    Account->>Store: 更新匹配账号的密码哈希
+                    Account->>Store: 复核账号及版本，更新密码哈希并清除锁定
+                    Account->>Session: 同一事务使全部旧会话失效
                     Store-->>Account: 更新成功
                     Account-->>Page: 返回重置成功
                     Page-->>Student: 提示使用平台账号登录
