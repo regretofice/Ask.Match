@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="810" viewBox="0 0 1440 810" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">有问必搭 · M1 课堂演示部署图</title>
+  <desc id="desc">计划在同一台演示电脑上运行两个独立浏览器会话、单体应用服务和 PostgreSQL 17 测试库。浏览器通过本机 HTTPS 访问应用，只有应用通过本机数据库连接读写数据。M1 使用预置测试身份和站内通知，独立于校园认证及外部推送。</desc>
+  <style>
+    text { font-family: "Microsoft YaHei", "Noto Sans CJK SC", "PingFang SC", sans-serif; fill: #17314a; font-size: 22px }
+    .title { font-size: 38px; font-weight: 700 }
+    .heading { font-size: 26px; font-weight: 700 }
+    .sub { fill: #415974; font-size: 20px }
+    .tag { fill: #006c63; font-size: 19px; font-weight: 700 }
+    .wire { stroke: #087e74; stroke-width: 3; fill: none }
+    .node { fill: #fff; stroke: #b8cbd9; stroke-width: 2 }
+  </style>
+  <rect width="1440" height="810" fill="#fff"/>
+  <path d="M48 40v42" stroke="#087e74" stroke-width="8"/>
+  <text x="72" y="74" class="title">有问必搭 · 部署图</text>
+  <text x="1394" y="71" text-anchor="end" class="tag">M1　/　课堂演示方案　·　待实施</text>
+
+  <rect x="44" y="116" width="1352" height="485" rx="22" fill="#f2f7fa" stroke="#98b3c7" stroke-width="2"/>
+  <text x="76" y="165" class="heading">演示笔记本</text>
+  <text x="1364" y="163" class="sub" text-anchor="end">本机回环网络　127.0.0.1　·　无需访问校园网或公网</text>
+
+  <rect x="76" y="202" width="308" height="326" rx="14" class="node"/>
+  <text x="101" y="246" class="heading">浏览器客户端</text>
+  <rect x="100" y="268" width="260" height="99" rx="9" fill="#eaf2fc"/>
+  <text x="119" y="305" font-weight="bold">发起者 O</text>
+  <text x="119" y="342" class="sub">发布活动、审批申请</text>
+  <rect x="100" y="386" width="260" height="116" rx="9" fill="#e4f6ef"/>
+  <text x="119" y="425" font-weight="bold">申请者 A</text>
+  <text x="119" y="465" class="sub">浏览、申请、本人确认</text>
+
+  <g text-anchor="middle">
+    <text x="480" y="328" class="tag">HTTPS</text>
+    <path class="wire" d="M398 360H562m-151-10-13 10 13 10m138-20 13 10-13 10"/>
+    <text x="480" y="401" class="sub">页面 / JSON</text>
+  </g>
+  <rect x="576" y="202" width="342" height="326" rx="14" fill="#fff" stroke="#087e74" stroke-width="2.5"/>
+  <text x="602" y="246" class="heading">应用服务器</text>
+  <text x="602" y="284" class="tag">模块化单体 · 一个部署单元</text>
+  <path d="M602 306h290" stroke="#c1d6dd" stroke-width="2"/>
+  <text x="602" y="348">Web 页面与 API</text>
+  <text x="602" y="394">测试身份与会话校验</text>
+  <text x="602" y="440">活动、报名与名额管理</text>
+  <text x="602" y="486">站内通知与定时任务</text>
+
+  <g text-anchor="middle">
+    <text x="1014" y="328" class="tag">SQL / TCP</text>
+    <path class="wire" d="M932 360H1096m-151-10-13 10 13 10m138-20 13 10-13 10"/>
+    <text x="1014" y="401" class="sub">本地事务</text>
+  </g>
+  <rect x="1110" y="202" width="254" height="326" rx="14" class="node"/>
+  <g text-anchor="middle">
+    <text x="1237" y="246" class="heading">数据库服务</text>
+    <g stroke="#33628b" stroke-width="2.5" fill="#eaf2fc">
+      <path d="M1178 291v57a59 15 0 0 0 118 0v-57"/>
+      <ellipse cx="1237" cy="291" rx="59" ry="15"/>
+      <path d="M1178 320a59 15 0 0 0 118 0" fill="none"/>
+    </g>
+    <text x="1237" y="404" font-weight="bold">PostgreSQL 17</text>
+    <text x="1237" y="445" class="sub">独立测试库</text>
+    <text x="1237" y="486" class="sub">仅限本机应用连接</text>
+  </g>
+  <text x="78" y="574" class="sub">两个浏览器会话分别登录预置测试账号，互不共享 Cookie。浏览器只访问应用服务，由后端统一读写测试库。</text>
+
+  <text x="48" y="661" class="tag">演示验收</text>
+  <text x="192" y="661">O 发布 → A 申请 → O 接受并预留一席 → A 本人确认 → 双方刷新，名单一致且只占一席。</text>
+  <path d="M48 696h1344" stroke="#d3dee6" stroke-width="2"/>
+  <text x="48" y="749" class="tag">后续接入</text>
+  <text x="192" y="749">校园统一身份认证与外部推送由平台对接。M1 仅验证测试身份和站内通知。</text>
+</svg>

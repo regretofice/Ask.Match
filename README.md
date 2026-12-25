@@ -32,6 +32,7 @@
 | 需求、Issue 和用例的对应关系 | [追溯矩阵](doc/需求/SRS.md#traceability-matrix) |
 | 分析类图与 ER 图 | [精简类图](models/class-diagram.mmd) · [详细类图](models/class-diagram-detailed.mmd) · [ER 图](models/er-diagram.mmd) |
 | 概要设计 | [架构图](doc/设计/有问必搭_架构图.svg) · [架构决策 ADR-001](doc/adr/ADR-001-modular-monolith.md) · [数据库设计](doc/设计/数据库设计.md) · [接口文档](doc/设计/接口文档.md) |
+| M1 课堂演示 | [部署图](doc/设计/有问必搭_部署图.svg) · [报名、名额与候补详细设计](doc/设计/报名名额与候补详细设计.md) · [M1 核心报名](https://github.com/regretofice/Ask.Match/milestone/1) · [M2 活动变更与通知](https://github.com/regretofice/Ask.Match/milestone/2) |
 | 账户与校园认证 | [账户详细设计](doc/设计/账户模块详细设计.md) · [SSO 接入方案](doc/设计/SSO接入方案.md) · [本地演示](examples/tongji-demo/README.md) |
 | 数据库与模型复核 | [物理设计](doc/设计/数据库设计.md) · [建表脚本](doc/设计/schema.sql) · [模型与追溯自检](doc/设计/模型与追溯自检.md) |
 | 测试与验收 | [测试计划](test/测试计划.md) · [账户与数据约束验证](test/账户与数据约束验证.md) |
