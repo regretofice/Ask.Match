@@ -2,7 +2,7 @@ openapi: "3.1.1"
 info:
   title: "有问必搭 M1 API"
   version: "1.1.0"
-  description: "发布、浏览、详情、申请列表及核心报名四个写接口。"
+  description: "M1 使用测试身份和指定时间发布，覆盖浏览、详情、申请列表和核心报名写入。按 #68 区分报名冲突提示、候补结束与锁定失效。"
 security:
   -
     platformSession: []
@@ -11,7 +11,7 @@ paths:
     post:
       operationId: "publishActivity"
       summary: "发布指定时间活动"
-      description: "使用 M1 测试身份。开始时间必须晚于服务端当前时间。发布时版本为 1。"
+      description: "开始时间必须晚于服务端当前时间。发布时版本为 1。距开场不超过 5 分钟时直接锁定，关闭候补入口。"
       requestBody:
         required: true
         content:
@@ -139,6 +139,7 @@ paths:
     get:
       operationId: "listActivityApplications"
       summary: "发起者查看申请列表"
+      description: "按 SUBMITTED 筛选时只返回仍待审批的报名。到锁定时刻即移出未审批申请，不返回申请人的名单冲突提示。"
       parameters:
         -
           name: "status"
@@ -207,11 +208,11 @@ paths:
               schema:
                 "$ref": "#/components/schemas/SubmissionResult"
         "201":
-          description: "首次保存。普通报名为 SUBMITTED，候补入队为 WAITLISTED。"
+          description: "首次保存。普通报名为 SUBMITTED，主动候补为 WAITLISTED。仅此响应可向设置屏蔽的申请者本人提示名单冲突。"
           content:
             "application/json":
               schema:
-                "$ref": "#/components/schemas/SubmissionResult"
+                "$ref": "#/components/schemas/CreatedSubmissionResult"
         "400":
           description: "INVALID_INPUT，参数、请求体或必填字段无效。"
           content:
@@ -351,7 +352,7 @@ paths:
     post:
       operationId: "respondToWaitlistOffer"
       summary: "本人答复补位邀请"
-      description: "仅本次获邀者。核对邀请标识和绑定的安排版本。活动已取消优先于版本过期。通过校验后可复用同一版本已生效的相同答复，否则检查锁定、期限、邀请状态和适用余位。拒绝后按当前规则处理候补队列。"
+      description: "仅本次获邀者。核对邀请标识和绑定的安排版本。活动已取消优先于版本过期。通过校验后可复用同一版本已生效的相同答复，否则检查锁定、期限、邀请状态和适用余位。锁定前拒绝或超时均退出候补，不记失约，仍有余位才顺延。与锁定同刻到期按 ROSTER_LOCKED 失效，不再顺延。"
       requestBody:
         required: true
         content:
@@ -422,6 +423,7 @@ components:
         - "AA"
         - "FREE"
     StatusReason:
+      description: "EXPIRED 必须给出失效原因。锁定时未审批、未确认及仍在候补中的报名统一为 ROSTER_LOCKED。其余状态省略或返回 null。"
       type:
         - "string"
         - "null"
@@ -430,6 +432,21 @@ components:
         - "CONFIRMATION_EXPIRED"
         - "RECONFIRMATION_EXPIRED"
         - null
+    ExpiryRule:
+      type: "object"
+      if:
+        properties:
+          status:
+            const: "EXPIRED"
+      then:
+        required: ["statusReason"]
+        properties:
+          statusReason:
+            type: "string"
+      else:
+        properties:
+          statusReason:
+            type: "null"
     PublishActivityRequest:
       type: "object"
       required:
@@ -566,6 +583,10 @@ components:
           minimum: 0
     OwnApplication:
       type: "object"
+      allOf:
+        - "$ref": "#/components/schemas/ExpiryRule"
+      not:
+        required: ["rosterConflict"]
       required:
         - "applicationId"
         - "status"
@@ -654,6 +675,10 @@ components:
           type: "string"
     ApplicationListItem:
       type: "object"
+      allOf:
+        - "$ref": "#/components/schemas/ExpiryRule"
+      not:
+        required: ["rosterConflict"]
       required:
         - "applicationId"
         - "status"
@@ -708,6 +733,7 @@ components:
       description: "活动当前安排版本。发布后从 1 开始，改期或改地点成功后递增。"
     SubmitApplicationRequest:
       type: "object"
+      description: "未锁定且满员时自动开放候补。无原报名时 APPLY 遇到满员返回 NO_SLOTS，不自动建档。由本人选择 JOIN_WAITLIST 才入队。"
       required:
         - "intent"
       properties:
@@ -750,8 +776,26 @@ components:
             - "DECLINE"
         arrangementVersion:
           "$ref": "#/components/schemas/ArrangementVersion"
+    CreatedSubmissionResult:
+      allOf:
+        - "$ref": "#/components/schemas/ApplicationResult"
+        - type: "object"
+          properties:
+            status:
+              enum: ["SUBMITTED", "WAITLISTED"]
+            rosterConflict:
+              type: "boolean"
+              const: true
+              description: "仅本人报名时命中其设置的屏蔽才返回 true。无冲突时省略，不返回关联身份。"
     SubmissionResult:
+      allOf:
+        - "$ref": "#/components/schemas/ApplicationResult"
+      not:
+        required: ["rosterConflict"]
+    ApplicationResult:
       type: "object"
+      allOf:
+        - "$ref": "#/components/schemas/ExpiryRule"
       required:
         - "applicationId"
         - "activityId"
@@ -788,6 +832,10 @@ components:
       "$ref": "#/components/schemas/SubmissionResult"
     RosterResult:
       type: "object"
+      allOf:
+        - "$ref": "#/components/schemas/ExpiryRule"
+      not:
+        required: ["rosterConflict"]
       required:
         - "applicationId"
         - "activityId"

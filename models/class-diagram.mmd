@@ -1,7 +1,7 @@
-%% 依据 SRS v1.1 与第 6 课决议（#68）。类名、属性名和操作名与 class-diagram-detailed.mmd 相同，参数和辅助类见详细版。
+%% 依据 SRS 与第 6 课决议（#68）。类名、属性名和操作名与 class-diagram-detailed.mmd 相同，参数和辅助类见详细版。
 %% UC-01 发布活动 — Activity、User
 %% UC-02 浏览活动并申请 — Activity、Application、Profile、Block（US-11）
-%% UC-03 审批申请并管理名额 — Activity、Application、Profile、Block（US-11）
+%% UC-03 审批申请并管理名额 — Activity、Application、Profile、Block（仅本人主动加入候补时）
 %% UC-04 变更活动或退出 — Activity、Application、Notification
 %% UC-05 发送消息与提醒 — Notification、Invitation（US-16）、User、PushService
 %% UC-06 查看资料与管理可见范围 — Profile、Relation（US-19）
@@ -41,11 +41,13 @@ classDiagram
     }
 
     class Activity["活动"] {
+        timeMode
         startsAt
         capacity
         status
         publish()
         publishTimeOptions()
+        resolveStartTime()
         search()
         findTemporaryMatches()
         submitApplication()
@@ -59,6 +61,7 @@ classDiagram
 
     class Application["参加申请"] {
         status
+        statusReason
         confirmationDeadline
         accept()
         reject()
@@ -143,9 +146,9 @@ classDiagram
     Notification ..> PushService : 用户允许时推送
 
     note for Account "UC-08：关闭后删除资料、解除用户绑定，匿名保留历史。学号哈希仅用于防重注册。"
-    note for Activity "锁定时未审批申请失效并通知，锁定后禁止改期改地点。\n开始前 5 分钟锁定报名名单。\n到约定开始时间生成结算名单。"
-    note for Application "同一活动同一申请人只有一份报名。\n未锁定满员自动开放候补，拒绝或超时退出候补并顺延，不计失约；软取消后统一为「活动已取消」。"
-    note for Block "US-11：名单冲突只提示设置屏蔽的申请者本人。"
+    note for Activity "发布时指定时间，或一次给齐投票候选。\n开场前 5 分钟锁定，未审批申请失效并通知。\n锁定后禁止改期或改地点，开场前可取消重发。\n到约定开始时间生成结算名单。"
+    note for Application "同一活动同一申请人只有一份报名。\n未锁定满员自动开放候补，拒绝或超时退出候补，不计失约。\n锁定前有空位才顺延。软取消后统一为「活动已取消」。"
+    note for Block "US-11：报名时名单冲突只提示设置屏蔽的申请者本人。"
     note for Invitation "US-16：仅活动发起者可邀请。婉拒不要求理由，通知邀请人「暂不参加」，不产生屏蔽。"
     note for Relation "US-19：仅查询平台共同活动，按本人公开或授权范围展示。"
     note for NoShowVote "US-25：按结算名单确定投票资格和票数门槛。\n名单成员和表态记录见详细版。"

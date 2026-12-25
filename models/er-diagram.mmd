@@ -212,15 +212,18 @@ erDiagram
     PROFILE ||--o{ PROFILE_FIELD : 配置
     PROFILE ||--o{ RELATION_GRANT : 授予
     PROFILE ||--o{ RELATION_GRANT : 获准查看
+    %% #68：仅报名时按 blocker_user_id 检查本人的冲突，不在报名、通知或名单上复制屏蔽关系。
     APP_USER ||--o{ BLOCK : 设置屏蔽
     APP_USER ||--o{ BLOCK : 被屏蔽
 
     APP_USER ||..o{ ACTIVITY : 发起
+    %% FIXED 不设候选，POLL 发布时一次给齐，时间待定期间 starts_at 为空。
     ACTIVITY ||--o{ TIME_OPTION : 发布时固定
     TIME_OPTION ||..o{ TIME_VOTE : 被选择
     APP_USER ||--o{ TIME_VOTE : 选择时段
     APP_USER ||..o{ APPLICATION : 申请
     ACTIVITY ||..o{ APPLICATION : 接收报名
+    %% 锁定时以 was_confirmed_at_lock 固化余量。邀请拒绝或超时分别记在邀请上，报名均为 WAITLIST_ENDED。
     APPLICATION ||..o{ WAITLIST_OFFER : 记录补位邀请
     ACTIVITY ||..o{ ACTIVITY_CHANGE : 记录变更
     ACTIVITY ||..o{ INVITATION : 发起者邀请

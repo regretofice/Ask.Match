@@ -1,5 +1,5 @@
 %% UC-02 浏览活动并申请，按第 6 课决议 §3.1、§4.1 更新
-%% 依据 SRS v1.1（PR #53）的 UC-02、UC-03 名单锁定规则、NFR-01、NFR-02、NFR-03。
+%% 依据 SRS UC-02、UC-03 和 #68。仅在报名时向设置屏蔽的本人提示名单冲突。
 sequenceDiagram
     autonumber
     actor Student as 参与者
@@ -19,13 +19,13 @@ sequenceDiagram
     Activity-->>Student: 返回时间、地点、人数、剩余名额、是否 AA<br/>以及发起者和已确认参与者各自的当前失约次数
     Note over Student,Activity: 按资料可见规则展示<br/>确认前不返回联系方式<br/>失约次数不公开投票明细或抵消进度
 
-    alt 查看详情时名额已满
-        Activity-->>Student: 未锁定自动开放候补并提示，后续见 UC-03
+    alt 名单已锁定
+        Activity-->>Student: 仅可回查，关闭新增申请与候补入口
+    else 查看详情时未锁定且名额已满
+        Activity-->>Student: 自动开放候补，由本人选择是否加入，后续见 UC-03
     else 有剩余名额
         opt 【申请】参与者决定申请
             Student->>Activity: 提交申请
-            Note over Student,Activity: US-11：仅提示设置屏蔽的申请者本人，不向发起者或他人披露
-
             opt 提交时会话过期
                 Activity-->>Student: 提示重新登录
                 opt 重新登录成功
@@ -35,13 +35,19 @@ sequenceDiagram
             end
 
             opt 收到有效会话下的申请
-                Activity->>Application: 按活动和申请人查找原报名；仅在名单锁定前创建新报名
-                alt 名单已锁定且没有原报名
+                Activity->>Application: 按活动和申请人先查原报名，无记录才核对取消、锁定及余量
+                alt 活动已取消且没有原报名
+                    Activity-->>Student: ACTIVITY_CANCELLED，不建档
+                else 名单已锁定且没有原报名
                     Application-->>Activity: 返回禁止新增申请
                     Activity-->>Student: 提示名单已锁定，申请未创建
+                else 提交时已经满员且没有原报名
+                    Activity-->>Student: NO_SLOTS，不建档，可选择加入候补
                 else 有原报名或首次创建成功
                     Application-->>Activity: 返回报名及当前状态，标明是否首次保存
                     opt 首次保存，状态为「已提交」
+                        Activity->>Activity: 仅检查申请者本人设置的屏蔽与当前名单的交集
+                        Note over Student,Activity: US-11：仅向本人返回冲突提示，不含被屏蔽者身份
                         Activity->>Notification: 生成新申请通知
                         Notification->>Organizer: 通知发起者有新申请待处理
                     end

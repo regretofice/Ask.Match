@@ -15,32 +15,42 @@ config:
     .nodeLabel p { padding: 3px 10px; }
     .statediagram-state .label foreignObject:first-of-type p { font-weight: 650; }
   state:
-    nodeSpacing: 88
-    rankSpacing: 88
+    nodeSpacing: 56
+    rankSpacing: 54
     diagramPadding: 24
 ---
 %% 龚滢蓉 · 活动状态机。发布、变更、取消和下架见 doc/需求/SRS.md 的 UC-01、UC-04、UC-09。
-%% 进行中、固定结算名单及结束结算见 SRS v1.1 定稿的 UC-12（#45）。
+%% 第 6 课决议 #68 §1–3、§4.5。进行中、结算名单及结束结算见 UC-12（#45）。
 %% 模型操作见 class-diagram-detailed.mmd：Activity.publish()/changeSchedule()/cancel()/start()/unlistIfEligible()，
 %% ActivitySettlement.endEarly()/endAutomatically()。报名收到相应事件后的迁移见 state-application.mmd。
 stateDiagram-v2
-    accTitle: 活动从发布、锁定名单到结束
-    accDescr: 开始前五分钟锁定报名名额，开场时确定结算名单。开始前可软取消。下架只影响普通招募列表。
+    accTitle: 活动从确定时间、锁定名单到结束
+    accDescr: 发布时指定时间或一次给出候选供参与者投票。开场前五分钟锁定后禁止改期和改地点，开场前可取消后重新发布。开场时另取结算名单。
 
     direction TB
     state "已发布（未开始）" as Scheduled
     state Scheduled {
-        [*] --> CheckTime
+        state Mode <<choice>>
+        [*] --> Mode : 发布成功
+        state "投票决定活动时间" as Polling
+        Mode --> Polling : 发布时一次给出全部候选
+        Polling : 参与者投票，发布后不得追加候选
+        Polling : 不收集个人可用时段
         state CheckTime <<choice>>
+        Mode --> CheckTime : 指定时间（M1）
+        Polling --> CheckTime : 从原候选中确定开始时间
         state "名单未锁定" as Open
         state "名单已锁定" as Locked
         CheckTime --> Open : 距开始超过 5 分钟
-        CheckTime --> Locked : 已到锁定时点
+        CheckTime --> Locked : 距开始不超过 5 分钟
         Open --> Locked : 到达开始前 5 分钟
-        Open : 变更安排时，通知受影响者重新确认
-        Open : 满员或过期可从普通招募列表下架
-        Locked : 仅保留已确认名单，固定名额
-        Locked : 停止新增申请、候补和递补
+        Open : 满员自动开放候补
+        Open : 改期或改地点，通知受影响者重新确认
+        Open : 满员或过期下架仅影响普通招募列表
+        Locked : 按已确认名单固化名额，未审批申请失效并通知
+        Locked : 停止新增、审批、确认与递补，关闭候补
+        Locked : 禁止改期或改地点，须取消后重新发布
+        Locked : 已确认者退出不再补位
     }
     state "进行中" as Running
     Running : 开始时按发起者及当时已确认者建立结算名单
@@ -54,8 +64,7 @@ stateDiagram-v2
     state "已结束" as Ended
     Ended : 停止收票，按有效表态和结算名单结算一次
 
-    [*] --> Scheduled : 发布成功
-    Scheduled --> Cancelled : 发起者在开始前取消
+    Scheduled --> Cancelled : 开场前可取消（含锁定后）
     Locked --> Running : 到约定开始时间
     Running --> Ended : 发起者获准提前结束
     Running --> Ended : 从约定开始起满 24 小时
@@ -69,7 +78,9 @@ stateDiagram-v2
     class Running,Ended active
     class Cancelled cancelled
 
-    %% UC-09：锁定前，预留与已确认按报名去重计数；锁定后不因退出或补位重算满员。
+    %% UC-01：Polling 是 SCHEDULED 内的时间待定阶段，不新增活动状态码。仅在确定开始时间后计算锁定时点。
+    %% UC-04：锁定前改期成功按新时间计算锁定时点。到达锁定时点后拒绝变更，不改版本、不触发重新确认或变更通知。
+    %% UC-09：锁定前，预留与已确认按报名去重计数；锁定后退出不重算满员，开场时另取结算名单。
     %% 下架与生命周期独立。保留下架原因及详情；是否重新公开招募、过期判定时点与阶段展示仍见 SRS §8.3。
     %% UC-04：取消保留报名与投票记录，按取消前状态通知相关人。已取消活动如需重组，须另建活动。
     %% UC-12：取消不产生结算。进行中只走结束流程；提前结束与自动结束并发或重试也仅结算一次。
