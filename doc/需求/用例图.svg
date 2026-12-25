@@ -23,6 +23,7 @@
     <path class="secondary" data-actor="O" data-uc="UC-02" d="M 120 173 L 352 167"/>
     <path class="secondary" data-actor="O" data-uc="UC-05" d="M 120 173 L 352 356"/>
     <path class="secondary" data-actor="O" data-uc="UC-10" d="M 120 173 L 352 671"/>
+    <path class="secondary" data-actor="P" data-uc="UC-01" d="M 120 423 L 352 104"><title>参与者对发布时给出的候选时间投票</title></path>
     <path class="secondary" data-actor="P" data-uc="UC-03" d="M 120 423 L 352 230"/>
     <path class="secondary" data-actor="P" data-uc="UC-05" d="M 120 423 L 352 356"/>
     <path class="secondary" data-actor="A" data-uc="UC-09" d="M 897 673 L 674 608"/>

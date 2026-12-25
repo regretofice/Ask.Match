@@ -1,7 +1,7 @@
-%% 依据 doc/需求/SRS.md v1.1 与第 6 课决议（#68）。第 7.1 节使用本图的类名、属性名与操作名。
+%% 依据 doc/需求/SRS.md 与第 6 课决议（#68）。第 7.1 节使用本图的类名、属性名与操作名。
 %% UC-01 Activity.publish()、TimeOption、TimeVote.cast()、FormDraft（NFR-03）
 %% UC-02 Activity.search()、Activity.submitApplication()、Profile.viewFor()、Notification.createFor()、Block.findRosterConflicts()（US-11）、FormDraft（NFR-03）
-%% UC-03 Application.accept()、Application.reject()、Application.confirm()、Application.offerWaitlistSpot()、Application.expireConfirmation()、Activity.remainingSlots()、Activity.advanceWaitlist()、Activity.lockRoster()、Block.findRosterConflicts()（US-11）
+%% UC-03 Application.accept()、Application.reject()、Application.confirm()、Application.offerWaitlistSpot()、Application.expireConfirmation()、Activity.remainingSlots()、Activity.advanceWaitlist()、Activity.lockRoster()、Block.findRosterConflicts()（仅本人主动加入候补时）
 %% UC-04 Activity.changeSchedule()、Activity.cancel()、ActivityChange、Application.requireReconfirmation()、Application.expireReconfirmation()、Application.markActivityCancelled()、Application.withdraw()
 %% UC-05 Notification.createFor()、Notification.retryPush()、PushService.send()、Invitation.decline()（US-16）
 %% UC-06 Profile.viewFor()、Profile.updateVisibility()、Profile.relationshipWith()、Relation（US-19）
@@ -15,7 +15,7 @@
 classDiagram
     direction TB
     accTitle: 有问必搭领域类图
-    accDescr: 依据 SRS v1.1 与第 6 课决议，覆盖发布、报名、通知、资料、账户、运营和失约结算等 12 个用例。
+    accDescr: 依据 SRS 与第 6 课决议，覆盖发布、报名、通知、资料、账户、运营和失约结算等 12 个用例。
 
     class User["User · 用户"] {
         -UserId id
@@ -65,6 +65,7 @@ classDiagram
         -ActivityKind kind
         -ActivityType type
         -TimeMode timeMode
+        -DateTime pollDeadline
         -int arrangementVersion
         -DateTime startsAt
         -String location
@@ -102,8 +103,10 @@ classDiagram
 
     class Application["Application · 参加申请"] {
         -ApplicationStatus status
+        -StatusReason statusReason
+        -bool wasConfirmedAtLock
         -DateTime submittedAt
-        -int waitlistPosition
+        -DateTime waitlistedAt
         -DateTime confirmationDeadline
         -String withdrawalReason
         +accept(deadline)
@@ -260,13 +263,14 @@ classDiagram
     Ballot "0..*" --> "1" SettlementMember : 投票者
 
     note for Account "UC-08：关闭后删除资料、解除用户绑定，匿名保留历史。学号哈希仅用于防重注册。"
-    note for Activity "锁定时未审批申请失效并通知，锁定后禁止改期改地点。\nUC-03：开始前 5 分钟锁定已确认名单和名额，待确认或候补顺延的报名失效并通知。\nUC-04：开始前软取消，详情、报名及历史记录可查。\nUC-09：下架仅影响招募列表，结算名单内的成员仍可进入。"
-    note for Application "UC-02：同一活动同一申请人只有一份报名，重试返回原记录的当前状态。\nUC-03：满员且未锁定自动开放候补。接受时原子校验并预留一席，确认沿用该席位。候补拒绝或超时退出队列并自动顺延，不计失约。\nUC-04：软取消后所有报名统一为「活动已取消」，不再接受申请、候补或确认。"
+    note for Activity "UC-03：开场前 5 分钟锁定已确认名单和名额。\n未审批、待确认、待重新确认、候补与待补位者失效并通知。\n锁定后禁止改期或改地点，开场前可取消重发。\nUC-04：开始前软取消，详情、报名及历史记录可查。\nUC-09：下架仅影响招募列表，结算名单内的成员仍可进入。"
+    note for Application "UC-02：同一活动同一申请人只有一份报名，重试返回原记录的当前状态。\nUC-03：满员且未锁定自动开放候补。接受时原子校验并预留一席，确认沿用该席位。候补拒绝或超时退出队列，不计失约。锁定前仍有空位才顺延。\nUC-04：软取消后所有报名统一为「活动已取消」，不再接受申请、候补或确认。"
     note for TimeOption "US-05：指定时间或发布时一次给出全部候选，发布后不追加。"
     note for WaitlistOffer "UC-03：每次补位在原报名上记录 offerId、截止时间和安排版本，以校验答复是否对应本次邀请。"
     note for FormDraft "NFR-03：发布、报名或举报因登录过期中断时，重新登录后恢复未提交的输入。"
     note for Profile "UC-02：申请前展示发起者及当前已确认者的失约次数。\nUC-03：审批前展示申请者的失约次数。\nUC-06：资料中始终展示该次数（含 0）；确认前不下发联系方式。"
-    note for Block "US-11：名单冲突只提示设置屏蔽的申请者本人。"
+    note for Notification "NFR-04：变更保存后 60 秒内站内可查。旧或新时间任一在未来 2 小时内，符合推送条件时同期限内设备实收。\n推送失败最多再试 3 次，仍失败则记录结果并保留站内消息。"
+    note for Block "US-11：报名时名单冲突只提示设置屏蔽的申请者本人。"
     note for Invitation "US-16：仅活动发起者可邀请。婉拒不要求理由，通知邀请人「暂不参加」，不产生屏蔽。"
     note for Relation "US-19：仅查询平台共同活动，按本人公开或授权范围展示。"
     note for ActivitySettlement "开始时固定发起者与已确认参与者。\n满 24 小时自动结束，仅结算一次。\n针对发起者的投票待结算时禁止提前结束。"
