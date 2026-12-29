@@ -1,0 +1,23 @@
+{
+  "name": "askmatch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "有问必搭（Ask.Match）M1 核心报名闭环：US-08 / US-09 / US-10 / NFR-01～03",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "db:reset": "node db/reset.js",
+    "db:seed": "node db/seed.js",
+    "db:setup": "node db/reset.js && node db/seed.js",
+    "test": "node --test --test-concurrency=1 test/",
+    "test:acceptance": "node --test --test-concurrency=1 test/m1-main-flow.test.js test/m1-boundaries.test.js test/m1-permissions.test.js test/m1-concurrency.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}
+
