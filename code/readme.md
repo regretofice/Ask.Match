@@ -92,6 +92,20 @@ npm test
 
 执行结果见 [M1 验收执行记录](../test/M1验收执行记录.md)，本机 N01 指标见 [test/evidence/n01-metrics.json](test/evidence/n01-metrics.json)。CI 在 [.github/workflows/ci.yml](../.github/workflows/ci.yml) 中启动 PostgreSQL 17、执行 `npm ci` → `npm run db:setup` → `npm test`。
 
+### 浏览器走查工具
+
+`npm test` 只跑接口/数据库/静态资源冒烟；真实浏览器走查另用：
+
+```powershell
+$env:DATABASE_URL = 'postgres://postgres:postgres@127.0.0.1:5432/askmatch'
+node test/browser-walkthrough.tool.cjs
+```
+
+- 需要本机 Chrome 或 Edge；可用 `CHROME_PATH` 指定，`UI_PORT` 可改默认 3210。
+- 脚本会**重建测试库的 `askmatch` schema**、写入 O/A/B/X/R，并启动自己的 M1 服务与两个独立 Chrome 会话。
+- 走查内容：O 发布 → A 申请 → O 接受 → A 收到通知并确认 → 双方重新登录回查；再让 B 接受后确认超时、X 确认占满、R 加入候补并收到补位邀请后确认。截图与结果写入 `test/evidence/ui/`。
+- 本机结果见 [walkthrough-result.json](test/evidence/ui/walkthrough-result.json)；该工具不在 CI 中自动执行。
+
 ## 3. M1 接口实现范围
 
 | 能力 | 接口 / 位置 | 说明 |

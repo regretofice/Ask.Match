@@ -31,6 +31,7 @@
 | HTTP 层 | `code/src/app.js`、`code/src/server.js`、`code/src/errors.js`、`code/src/validators.js`、`code/src/db.js` | 统一错误格式、请求追踪、超时与可注入时钟 |
 | 最小界面 | `code/public/index.html`、`code/public/app.js`、`code/public/styles.css` | 测试身份登录、发布、列表、详情、申请、审批、确认、候补答复、消息；原生实现 |
 | 自动化测试 | `code/test/*.test.js`、`code/test/unit/*.test.js`、`code/test/helpers.js` | 25 个测试，覆盖 M01–M12、N01、N03、M07、M10、权限、输入校验与界面冒烟 |
+| 浏览器走查工具 | `code/test/browser-walkthrough.tool.cjs`、`code/test/evidence/ui/` | 两个独立 Chrome 会话走查 M01–M05 与候补/补位，保存 15 张截图与结果 JSON |
 | CI | `.github/workflows/ci.yml` | Node 20 + PostgreSQL 17 service，`npm ci`、`db:setup`、`npm test`，上传 N01 指标 |
 | 文档 | `code/readme.md`、根 `README.md`、本报告、`test/M1验收执行记录.md` | 运行方式、实现范围、验收证据；不改写既有设计文档 |
 
@@ -40,6 +41,7 @@
 - 结果：**25 个测试全部通过**（M01–M12、N01、N03、M07、M10、会话/权限/字段可见性、输入校验、判定式单元测试、最小界面静态资源冒烟）。
 - N01（本机一次运行）：200 个不同用户并发提交，容量 10；成功 201 共 200 笔；**200/200 在 2 秒内返回**；P95 约 914 ms、最大约 942 ms；随后 200 笔并发审批得到 10 笔 `ACCEPTED`、190 笔 `WAITLISTED`，10 笔并发确认后 `CONFIRMED` 10 笔、余量 0。原始指标见 `code/test/evidence/n01-metrics.json`。
 - 运行环境：Node.js v26.15.0、PostgreSQL 17.12（Windows x64，本地 PostgreSQL 使用 55432 端口）；CI 配置目标为 Node 20 + PostgreSQL 17。
+- 真实浏览器走查（Chrome 159，两个独立会话）：M01–M05 与候补/补位流程通过；证据见 `code/test/evidence/ui/walkthrough-result.json` 及 15 张截图。走查中的确认超时通过把 B 的确认截止回拨到过去并触发服务端到期任务模拟，等价于测试计划的可控时钟推进。
 - 详细证据与已知边界见 [M1 验收执行记录](../../test/M1验收执行记录.md)。
 
 ## 5. 人工修改、审核与待核对项
@@ -50,7 +52,7 @@
 - **人工核对**：待组长/模块负责人核对，重点为 `registration.js` 的锁顺序与重放分支、`notifications.js` 的事件业务键、`activities.js` 的余量读取与字段可见性。
 - **非作者 Approve**：按分工要求，PR 需由非作者 Approve 后才能合并；AI 未代替其他成员批准或绕过分支保护。
 - **v0.1.0 Tag/Release**：需在 PR 获非作者批准并合并到 `main` 后，由有权限的成员在合并提交上创建。
-- **测试报告口径**：M01–M12 的自动化证据为接口/数据库级执行；M10 在 M1 范围只验证站内通知与事务回滚（外部推送渠道未接入，`push_status=SKIPPED`），未把渠道受理写成设备实收。浏览器界面为最小实现，仍需按测试计划人工走查并留存截图。
+- **测试报告口径**：M01–M12 的自动化证据为接口/数据库级执行，另有最小界面的真实浏览器走查；M10 在 M1 范围只验证站内通知与事务回滚（外部推送渠道未接入，`push_status=SKIPPED`），未把渠道受理写成设备实收。测试计划中依赖真实外部渠道/设备的 N02、N04–N08 及 M2 用例不在 M1 范围，未计为通过。
 
 ## 6. 规则遵循说明
 
