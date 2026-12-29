@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { setup } = require('./helpers');
+const { setup } = require('../test-support/helpers');
 
 test('测试身份隔离：关闭 M1_TEST_IDENTITY 后，测试登录与身份列表不可用', async () => {
   const t = await setup({ M1_TEST_IDENTITY: 'false' });
@@ -30,4 +30,3 @@ test('测试身份隔离：关闭 M1_TEST_IDENTITY 后，测试登录与身份�
     await t.close();
   }
 });
-

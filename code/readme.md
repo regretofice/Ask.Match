@@ -35,7 +35,8 @@ code/
   db/reset.js         重建 askmatch schema（禁止 production）
   db/seed.js          写入测试身份
   public/             最小界面：测试身份登录、发布、列表、详情、申请、审批、确认、候补答复、消息
-  test/               node:test 验收与单元测试、helper、执行证据
+  test/               node:test 验收与单元测试、执行证据
+  test-support/       测试 helper（放在 test/ 之外，避免被测试运行器当作空测试文件）
   .env.example        环境变量样例
 ```
 
@@ -98,7 +99,7 @@ npm test
 
 ```powershell
 $env:DATABASE_URL = 'postgres://postgres:postgres@127.0.0.1:5432/askmatch'
-node test/browser-walkthrough.tool.cjs
+node tools/browser-walkthrough.cjs
 ```
 
 - 需要本机 Chrome 或 Edge；可用 `CHROME_PATH` 指定，`UI_PORT` 可改默认 3210。

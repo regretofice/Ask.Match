@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
-const { setup } = require('./helpers');
+const { setup } = require('../test-support/helpers');
 
 let t;
 

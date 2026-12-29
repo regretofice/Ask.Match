@@ -2,7 +2,7 @@
 
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { setup } = require('./helpers');
+const { setup } = require('../test-support/helpers');
 
 let t;
 
@@ -367,4 +367,3 @@ test('M12：补位邀请拒绝与超时分别落库，报名均为 WAITLIST_ENDE
   assert.equal((await t.notifications(cUser.cookie)).items.filter((n) => n.type === 'WAITLIST_OFFERED').length, 1);
   assert.equal((await t.notifications(dUser.cookie)).items.filter((n) => n.type === 'WAITLIST_OFFERED').length, 1);
 });
-

@@ -2,7 +2,7 @@
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { setup } = require('./helpers');
+const { setup } = require('../test-support/helpers');
 
 let t;
 
@@ -44,4 +44,3 @@ test('最小界面：原生 HTML/CSS/JS 由 Express 提供，无构建链', asyn
   assert.equal(health.status, 200);
   assert.equal(health.body.status, 'ok');
 });
-

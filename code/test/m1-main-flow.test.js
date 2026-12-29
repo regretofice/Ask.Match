@@ -2,7 +2,7 @@
 
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { setup } = require('./helpers');
+const { setup } = require('../test-support/helpers');
 
 let t;
 
@@ -277,4 +277,3 @@ test('N03：首次事务在提交前回滚不留下报名或通知，之后重�
   const inbox = await t.notifications(organizer);
   assert.equal(inbox.items.filter((n) => n.type === 'APPLICATION_SUBMITTED').length, 1);
 });
-

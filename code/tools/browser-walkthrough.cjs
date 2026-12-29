@@ -7,7 +7,7 @@
  *   $env:DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5432/askmatch'
  *   $env:UI_PORT='3210'                # 可选
  *   $env:CHROME_PATH='C:\...\chrome.exe' # 可选，默认探测 Chrome/Edge
- *   node test/browser-walkthrough.tool.cjs
+ *   node tools/browser-walkthrough.cjs
  *
  * 截图与结果写入 test/evidence/ui/。该脚本不在 npm test 中自动执行。
  */
@@ -19,7 +19,7 @@ const os = require('node:os');
 
 const codeDir = path.resolve(__dirname, '..');
 const { Client } = require(path.join(codeDir, 'node_modules', 'pg'));
-const evidenceDir = path.join(__dirname, 'evidence', 'ui');
+const evidenceDir = path.join(codeDir, 'test', 'evidence', 'ui');
 fs.mkdirSync(evidenceDir, { recursive: true });
 
 const DATABASE_URL = process.env.DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5432/askmatch';

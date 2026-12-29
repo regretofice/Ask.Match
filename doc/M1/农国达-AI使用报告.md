@@ -30,8 +30,8 @@
 | 通知 | `code/src/notifications.js` | 业务事件唯一键、收件唯一键、收件箱分页、通知去重 |
 | HTTP 层 | `code/src/app.js`、`code/src/server.js`、`code/src/errors.js`、`code/src/validators.js`、`code/src/db.js` | 统一错误格式、请求追踪、超时与可注入时钟 |
 | 最小界面 | `code/public/index.html`、`code/public/app.js`、`code/public/styles.css` | 测试身份登录、发布、列表、详情、申请、审批、确认、候补答复、消息；原生实现 |
-| 自动化测试 | `code/test/*.test.js`、`code/test/unit/*.test.js`、`code/test/helpers.js` | 25 个测试，覆盖 M01–M12、N01、N03、M07、M10、权限、输入校验与界面冒烟 |
-| 浏览器走查工具 | `code/test/browser-walkthrough.tool.cjs`、`code/test/evidence/ui/` | 两个独立 Chrome 会话走查 M01–M05 与候补/补位，保存 15 张截图与结果 JSON |
+| 自动化测试 | `code/test/*.test.js`、`code/test/unit/*.test.js`、`code/test-support/helpers.js` | 25 个测试，覆盖 M01–M12、N01、N03、M07、M10、权限、输入校验与界面冒烟 |
+| 浏览器走查工具 | `code/tools/browser-walkthrough.cjs`、`code/test/evidence/ui/` | 两个独立 Chrome 会话走查 M01–M05 与候补/补位，保存 15 张截图与结果 JSON |
 | CI | `.github/workflows/ci.yml` | Node 20 + PostgreSQL 17 service，`npm ci`、`db:setup`、`npm test`，上传 N01 指标 |
 | 文档 | `code/readme.md`、根 `README.md`、本报告、`test/M1验收执行记录.md` | 运行方式、实现范围、验收证据；不改写既有设计文档 |
 

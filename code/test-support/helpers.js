@@ -226,4 +226,3 @@ async function setup(overrides = {}) {
 }
 
 module.exports = { setup, BASE_TIME, DEFAULT_DATABASE_URL };
-

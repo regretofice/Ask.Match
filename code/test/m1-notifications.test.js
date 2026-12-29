@@ -2,7 +2,7 @@
 
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { setup } = require('./helpers');
+const { setup } = require('../test-support/helpers');
 const { createEvent } = require('../src/notifications');
 
 let t;
@@ -143,4 +143,3 @@ test('收件箱每页最多返回 limit 条并按游标翻页；只包含当前�
   const applicantInbox = await t.notifications(applicant);
   assert.equal(applicantInbox.items.length, 0);
 });
-
