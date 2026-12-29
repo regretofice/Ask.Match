@@ -1,0 +1,16 @@
+{
+  "scenario": "N01",
+  "concurrentSubmissions": 200,
+  "capacity": 10,
+  "successStatus201": 200,
+  "within2s": 200,
+  "within2sPercent": 100,
+  "submitWallMs": 943.3,
+  "p50Ms": 615,
+  "p95Ms": 914.4,
+  "p99Ms": 934.4,
+  "maxMs": 941.5,
+  "node": "v26.15.0",
+  "platform": "win32-x64",
+  "executedAt": "2026-12-29T10:09:17.263Z"
+}
