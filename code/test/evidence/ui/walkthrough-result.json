@@ -1,0 +1,71 @@
+{
+  "status": "passed",
+  "executedAt": "2026-12-29T10:12:33.842Z",
+  "node": "v26.15.0",
+  "platform": "win32-x64",
+  "activityId": "1",
+  "applicationId": "1",
+  "browser": "Chrome/159.0.8154.58",
+  "steps": [
+    "O 登录并发布活动",
+    "A 登录、打开详情并申请（已提交）",
+    "O 刷新看到待审申请并接受（已接受，余量减一）",
+    "A 收到接受通知并看到确认截止时间",
+    "A 确认参加（已确认，在确认名单）",
+    "O 看到确认名单包含 A",
+    "双方退出并重新登录回查，状态一致且报名编号不变",
+    "B 申请并由 O 接受（已接受，未确认），X 申请、被接受并确认占满名额",
+    "R 登录看到满员，加入候补（候补中）",
+    "B 的确认截止到期后 R 收到补位邀请（待确认补位），在浏览器确认补位（已确认）",
+    "O 刷新看到 R 进入确认名单，数据库记录 B 确认超时失效、R 的补位邀请 ACCEPTED"
+  ],
+  "finalState": {
+    "applications": [
+      {
+        "login_name": "testa",
+        "status": "CONFIRMED",
+        "status_reason": null
+      },
+      {
+        "login_name": "testb",
+        "status": "EXPIRED",
+        "status_reason": "CONFIRMATION_EXPIRED"
+      },
+      {
+        "login_name": "testr",
+        "status": "CONFIRMED",
+        "status_reason": null
+      },
+      {
+        "login_name": "testx",
+        "status": "CONFIRMED",
+        "status_reason": null
+      }
+    ],
+    "offers": [
+      {
+        "offer_id": "1",
+        "arrangement_version": 1,
+        "status": "ACCEPTED",
+        "login_name": "testr"
+      }
+    ]
+  },
+  "screenshots": [
+    "01-login.png",
+    "02-organizer-home.png",
+    "03-organizer-published.png",
+    "04-applicant-home.png",
+    "05-applicant-submitted.png",
+    "06-organizer-pending.png",
+    "07-organizer-accepted.png",
+    "08-applicant-accepted-notification.png",
+    "09-applicant-confirmed.png",
+    "10-organizer-confirmed.png",
+    "11-applicant-after-relogin.png",
+    "12-waitlisted.png",
+    "13-waitlist-offer.png",
+    "14-waitlist-confirmed.png",
+    "15-organizer-waitlist-confirmed.png"
+  ]
+}
