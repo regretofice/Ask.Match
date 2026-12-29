@@ -2,6 +2,7 @@
 
 - 日期：2026-12-29
 - 对应分支：`feat/m1-core`
+- 对应 PR：[#80](https://github.com/regretofice/Ask.Match/pull/80)（open，待非作者 Approve；CI success）
 - 对应 Issue：#28（US-08）、#33（NFR-01）；M1 集成与 v0.1.0 收尾
 - 编码依据：[SRS](../需求/SRS.md)、[第 6 课讨论决议](../需求/第6课讨论决议.md)、[#68](https://github.com/regretofice/Ask.Match/issues/68)、[接口文档](../设计/接口文档.md)、[OpenAPI](../设计/openapi-core.yaml)、[schema.sql](../设计/schema.sql)、[测试计划](../../test/测试计划.md)、[报名、名额与候补详细设计](../设计/报名名额与候补详细设计.md)
 
@@ -42,6 +43,7 @@
 - N01（本机一次运行）：200 个不同用户并发提交，容量 10；成功 201 共 200 笔；**200/200 在 2 秒内返回**；P95 约 914 ms、最大约 942 ms；随后 200 笔并发审批得到 10 笔 `ACCEPTED`、190 笔 `WAITLISTED`，10 笔并发确认后 `CONFIRMED` 10 笔、余量 0。原始指标见 `code/test/evidence/n01-metrics.json`。
 - 运行环境：Node.js v26.15.0、PostgreSQL 17.12（Windows x64，本地 PostgreSQL 使用 55432 端口）；CI 配置目标为 Node 20 + PostgreSQL 17。
 - 真实浏览器走查（Chrome 159，两个独立会话）：M01–M05 与候补/补位流程通过；证据见 `code/test/evidence/ui/walkthrough-result.json` 及 15 张截图。走查中的确认超时通过把 B 的确认截止回拨到过去并触发服务端到期任务模拟，等价于测试计划的可控时钟推进。
+- GitHub Actions：`37f1ba9` 的 push 与 pull_request 两次 `CI / Node 20 + PostgreSQL 17` 运行均 success（PR #80）。
 - 详细证据与已知边界见 [M1 验收执行记录](../../test/M1验收执行记录.md)。
 
 ## 5. 人工修改、审核与待核对项
@@ -50,7 +52,7 @@
 
 - **人工修改**：本次实现尚未经过人工逐行修改；由 AI 直接生成并在本地自测。已修复 AI 自检发现的问题（包括：到期物化与 409 响应同事务提交、确认截止“开场前 1 小时内”的严格边界、PostgreSQL `search_path` 设置）。
 - **人工核对**：待组长/模块负责人核对，重点为 `registration.js` 的锁顺序与重放分支、`notifications.js` 的事件业务键、`activities.js` 的余量读取与字段可见性。
-- **非作者 Approve**：按分工要求，PR 需由非作者 Approve 后才能合并；AI 未代替其他成员批准或绕过分支保护。
+- **非作者 Approve**：按分工要求，PR #80 需由非作者 Approve 后才能合并；AI 未代替其他成员批准或绕过审批（PR 当前 0 reviews、`mergeable_state=blocked`）。
 - **v0.1.0 Tag/Release**：需在 PR 获非作者批准并合并到 `main` 后，由有权限的成员在合并提交上创建。
 - **测试报告口径**：M01–M12 的自动化证据为接口/数据库级执行，另有最小界面的真实浏览器走查；M10 在 M1 范围只验证站内通知与事务回滚（外部推送渠道未接入，`push_status=SKIPPED`），未把渠道受理写成设备实收。测试计划中依赖真实外部渠道/设备的 N02、N04–N08 及 M2 用例不在 M1 范围，未计为通过。
 

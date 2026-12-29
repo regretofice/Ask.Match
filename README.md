@@ -24,6 +24,8 @@ M1 核心报名闭环已实现并通过自动化验收：发布、浏览、申�
 
 本地运行方式见 [代码实现说明](code/readme.md)，M1 验收结果见 [执行记录](test/M1验收执行记录.md)，并发指标见 [N01 记录](code/test/evidence/n01-metrics.json)。
 
+M1 实现见 [PR #80](https://github.com/regretofice/Ask.Match/pull/80)（CI 已通过，待非作者评审后合并）；技术 Issue 见 [#76](https://github.com/regretofice/Ask.Match/issues/76)、[#77](https://github.com/regretofice/Ask.Match/issues/77)、[#78](https://github.com/regretofice/Ask.Match/issues/78)、[#79](https://github.com/regretofice/Ask.Match/issues/79)。
+
 ## 仓库导航
 
 | 内容 | 入口 |
