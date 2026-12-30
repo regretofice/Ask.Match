@@ -9,7 +9,8 @@
  *   $env:CHROME_PATH='C:\...\chrome.exe' # 可选，默认探测 Chrome/Edge
  *   node tools/browser-walkthrough.cjs
  *
- * 截图与结果写入 test/evidence/ui/。该脚本不在 npm test 中自动执行。
+ * 截图与结果写入 test/evidence/ui/，可用 UI_EVIDENCE_DIR 另存本轮证据。
+ * 该脚本不在 npm test 中自动执行。
  */
 
 const { spawn, execFileSync } = require('node:child_process');
@@ -19,7 +20,7 @@ const os = require('node:os');
 
 const codeDir = path.resolve(__dirname, '..');
 const { Client } = require(path.join(codeDir, 'node_modules', 'pg'));
-const evidenceDir = path.join(codeDir, 'test', 'evidence', 'ui');
+const evidenceDir = process.env.UI_EVIDENCE_DIR || path.join(codeDir, 'test', 'evidence', 'ui');
 fs.mkdirSync(evidenceDir, { recursive: true });
 
 const DATABASE_URL = process.env.DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5432/askmatch';
@@ -191,6 +192,15 @@ async function clickActivity(cdp, activityId) {
   );
 }
 
+async function checkSeats(cdp, activityId, remaining) {
+  await waitFor(() => cdp.evaluate(`(() => {
+    const item = [...document.querySelectorAll('.activity-item')].find((el) => el.dataset.id === ${JSON.stringify(activityId)});
+    const field = [...document.querySelectorAll('#detail-body dt')].find((el) => el.textContent === '剩余名额');
+    return item?.querySelector('.seat')?.textContent === '余 ${remaining} 席'
+      && field?.nextElementSibling?.textContent === '${remaining} / 3';
+  })()`), `列表与详情均显示余 ${remaining} 席`);
+}
+
 async function acceptApplicant(cdp, nickname, expectedStatusAfter) {
   await waitFor(
     () => cdp.evaluate(`(() => {
@@ -260,6 +270,7 @@ async function main() {
       'O 发布后打开详情',
     );
     const activityId = await O.evaluate("document.querySelector('.activity-item').dataset.id");
+    await checkSeats(O, activityId, 3);
     await O.screenshot('03-organizer-published.png');
 
     // A 登录、打开活动、申请加入。
@@ -275,6 +286,8 @@ async function main() {
       () => A.evaluate("document.getElementById('my-application').textContent.includes('已提交') && document.getElementById('my-application').textContent.includes('尚未确认')"),
       'A 报名后显示已提交',
     );
+    const applicationId = await A.evaluate("document.querySelector('#my-application strong').textContent.match(/#(\\d+)/)[1]");
+    await checkSeats(A, activityId, 3);
     await A.screenshot('05-applicant-submitted.png');
 
     // O 刷新，看到 A 的待审批申请，点击接受。
@@ -289,6 +302,7 @@ async function main() {
       () => O.evaluate("document.getElementById('organizer-area').textContent.includes('参与者A') && document.getElementById('organizer-area').textContent.includes('已接受')"),
       'O 接受后 A 显示已接受',
     );
+    await checkSeats(O, activityId, 2);
     await O.screenshot('07-organizer-accepted.png');
 
     // A 刷新：收到接受通知，页面显示已接受与确认按钮。
@@ -301,7 +315,7 @@ async function main() {
       () => A.evaluate("document.getElementById('notification-list').textContent.includes('报名已接受')"),
       'A 收到接受站内通知',
     );
-    const applicationId = await A.evaluate("document.getElementById('my-application').textContent.match(/#(\\d+)/)[1]");
+    await checkSeats(A, activityId, 2);
     await A.screenshot('08-applicant-accepted-notification.png');
 
     // A 确认参加。
@@ -310,6 +324,7 @@ async function main() {
       () => A.evaluate("document.getElementById('my-application').textContent.includes('已确认') && document.getElementById('my-application').textContent.includes('在确认名单')"),
       'A 确认后显示已确认',
     );
+    await checkSeats(A, activityId, 2);
     await A.screenshot('09-applicant-confirmed.png');
 
     // O 刷新：确认名单中出现 A。
@@ -328,6 +343,10 @@ async function main() {
       () => O.evaluate("document.getElementById('detail-body').textContent.includes('参与者A')"),
       'O 重新登录后仍看到 A 在名单',
     );
+    await checkSeats(O, activityId, 2);
+    await waitFor(() => O.evaluate(`[...document.querySelectorAll('#organizer-area .app-row')].some(
+      (row) => row.textContent.includes('参与者A') && row.textContent.includes('#${applicationId} ·')
+        && row.textContent.includes('已确认'))`), 'O 重新登录后原报名编号与状态一致');
     await logout(A);
     await login(A, 'A');
     await clickActivity(A, activityId);
@@ -339,6 +358,7 @@ async function main() {
     if (applicationIdAfter !== applicationId) {
       throw new Error(`重登录后报名编号变化: ${applicationId} -> ${applicationIdAfter}`);
     }
+    await checkSeats(A, activityId, 2);
     await A.screenshot('11-applicant-after-relogin.png');
 
     // ---- 浏览器候补/补位流程：B 接受后不确认，X 确认占满，R 入候补 ----
@@ -396,6 +416,7 @@ async function main() {
       () => A.evaluate("document.getElementById('my-application').textContent.includes('候补中')"),
       'R 加入候补',
     );
+    await checkSeats(A, activityId, 0);
     await A.screenshot('12-waitlisted.png');
 
     // 令 B 的确认截止已过（等价于可控时钟推进），触发服务端到期处理 → R 获得补位邀请。
@@ -428,18 +449,21 @@ async function main() {
       () => A.evaluate("document.getElementById('notification-list').textContent.includes('有空位可补位')"),
       'R 收到补位邀请通知',
     );
+    await checkSeats(A, activityId, 1);
     await A.screenshot('13-waitlist-offer.png');
     await A.evaluate("document.querySelector('[data-action=\"offer-confirm\"]').click(); true");
     await waitFor(
       () => A.evaluate("document.getElementById('my-application').textContent.includes('已确认') && document.getElementById('my-application').textContent.includes('在确认名单')"),
       'R 确认补位后进入确认名单',
     );
+    await checkSeats(A, activityId, 0);
     await A.screenshot('14-waitlist-confirmed.png');
     await clickActivity(O, activityId);
     await waitFor(
       () => O.evaluate("document.getElementById('detail-body').textContent.includes('运营R')"),
       'O 看到 R 进入确认名单',
     );
+    await checkSeats(O, activityId, 0);
     await O.screenshot('15-organizer-waitlist-confirmed.png');
 
     const checkDb = new Client({ connectionString: DATABASE_URL, options: '-c search_path=askmatch,public' });
