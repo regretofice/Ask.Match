@@ -90,11 +90,12 @@ async function remainingSlots(client, activity) {
     );
     count = r.rows[0].c;
   } else {
-    const r = await client.query(
-      `SELECT count(*)::int AS c FROM application
+    const r = await client.query({
+      name: 'count-reserved-seats',
+      text: `SELECT count(*)::int AS c FROM application
        WHERE activity_id = $1 AND status IN ${HOLDER_STATUSES}`,
-      [activity.activity_id],
-    );
+      values: [activity.activity_id],
+    });
     count = r.rows[0].c;
   }
   return Math.max(0, activity.capacity - count);
@@ -139,8 +140,9 @@ function formatRosterResult(row, activity, remaining, requestId) {
 }
 
 async function hasRosterConflict(client, activityId, userId) {
-  const result = await client.query(
-    `SELECT (
+  const result = await client.query({
+    name: 'check-roster-conflict',
+    text: `SELECT (
        EXISTS (
          SELECT 1 FROM block b
          JOIN application ap ON ap.user_id = b.blocked_user_id
@@ -152,8 +154,8 @@ async function hasRosterConflict(client, activityId, userId) {
          WHERE b.blocker_user_id = $1 AND a.activity_id = $2
        )
      ) AS conflict`,
-    [userId, activityId],
-  );
+    values: [userId, activityId],
+  });
   return result.rows[0].conflict === true;
 }
 
@@ -287,12 +289,13 @@ async function refreshActivityLocked(client, activity, now, config) {
     return activity;
   }
 
-  const dueApps = await client.query(
-    `SELECT * FROM application
+  const dueApps = await client.query({
+    name: 'lock-expired-acceptances',
+    text: `SELECT * FROM application
      WHERE activity_id = $1 AND status = 'ACCEPTED' AND confirmation_deadline <= $2
      ORDER BY application_id FOR UPDATE`,
-    [activity.activity_id, now],
-  );
+    values: [activity.activity_id, now],
+  });
   for (const app of dueApps.rows) {
     const changed = await client.query(
       `UPDATE application
@@ -305,14 +308,15 @@ async function refreshActivityLocked(client, activity, now, config) {
     }
   }
 
-  const dueOffers = await client.query(
-    `SELECT o.offer_id, o.application_id
+  const dueOffers = await client.query({
+    name: 'lock-expired-offers',
+    text: `SELECT o.offer_id, o.application_id
      FROM waitlist_offer o
      JOIN application ap ON ap.application_id = o.application_id
      WHERE ap.activity_id = $1 AND o.status = 'OPEN' AND o.deadline <= $2
      ORDER BY o.offer_id FOR UPDATE OF o`,
-    [activity.activity_id, now],
-  );
+    values: [activity.activity_id, now],
+  });
   for (const offer of dueOffers.rows) {
     const closed = await client.query(
       `UPDATE waitlist_offer SET status = 'EXPIRED'
@@ -399,16 +403,22 @@ async function submitApplication({ pool, clock, config, auth, activityId, body, 
   if (!id) throw notFound('活动不存在');
 
   return withBusinessTransaction(pool, async (client) => {
-    const activityRes = await client.query('SELECT * FROM activity WHERE activity_id = $1 FOR UPDATE', [id]);
+    // 同一活动的申请串行持锁。让 pg 在每条连接上复用固定 SQL 的预备语句。
+    const activityRes = await client.query({
+      name: 'lock-application-activity',
+      text: 'SELECT * FROM activity WHERE activity_id = $1 FOR UPDATE',
+      values: [id],
+    });
     if (!activityRes.rows[0]) throw notFound('活动不存在');
     const now = clock.now();
     let activity = activityRes.rows[0];
     activity = await refreshActivityLocked(client, activity, now, config);
 
-    const existing = await client.query(
-      'SELECT * FROM application WHERE activity_id = $1 AND user_id = $2',
-      [id, auth.userId],
-    );
+    const existing = await client.query({
+      name: 'find-existing-application',
+      text: 'SELECT * FROM application WHERE activity_id = $1 AND user_id = $2',
+      values: [id, auth.userId],
+    });
     let remaining = await remainingSlots(client, activity);
     if (existing.rows[0]) {
       const row = existing.rows[0];
@@ -430,11 +440,12 @@ async function submitApplication({ pool, clock, config, auth, activityId, body, 
       if (remaining <= 0) {
         throw conflict('NO_SLOTS', '名额已满，请选择加入候补', remaining);
       }
-      const inserted = await client.query(
-        `INSERT INTO application (activity_id, user_id, status, submitted_at)
+      const inserted = await client.query({
+        name: 'submit-application',
+        text: `INSERT INTO application (activity_id, user_id, status, submitted_at)
          VALUES ($1, $2, 'SUBMITTED', $3) RETURNING *`,
-        [id, auth.userId, now],
-      );
+        values: [id, auth.userId, now],
+      });
       const row = inserted.rows[0];
       await createEvent(client, {
         event: 'APPLICATION_SUBMITTED',

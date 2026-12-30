@@ -76,16 +76,17 @@ async function issueSession(db, clock, config, accountId) {
  */
 async function authenticate(pool, clock, config, token) {
   const now = clock.now();
-  const result = await pool.query(
-    `SELECT s.session_id, s.expires_at, s.invalidated_at, s.account_id,
+  const result = await pool.query({
+    name: 'authenticate-session',
+    text: `SELECT s.session_id, s.expires_at, s.invalidated_at, s.account_id,
             a.closed_at, u.user_id, u.is_operator, p.nickname
      FROM session s
      JOIN account a ON a.account_id = s.account_id
      JOIN app_user u ON u.account_id = a.account_id
      LEFT JOIN profile p ON p.user_id = u.user_id
      WHERE s.session_id = $1`,
-    [hashToken(token)],
-  );
+    values: [hashToken(token)],
+  });
   const row = result.rows[0];
   if (!row) return null;
   if (row.invalidated_at !== null) return null;

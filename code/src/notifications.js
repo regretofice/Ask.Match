@@ -36,8 +36,10 @@ async function createEvent(db, { event, businessKey, ref, recipientUserIds, now 
   )];
   if (recipients.length === 0) return { eventId: null, notificationIds: [] };
 
-  const result = await db.query(
-    `WITH ev AS (
+  const result = await db.query({
+    // pg 同一连接上的语句名必须对应同一份 SQL，关联列来自 REF_COLUMNS。
+    name: `create-notification-${column}`,
+    text: `WITH ev AS (
        INSERT INTO notification_event (event, business_key, ${column})
        VALUES ($1, $2, $3)
        ON CONFLICT (event, business_key) DO UPDATE SET event = EXCLUDED.event
@@ -51,8 +53,8 @@ async function createEvent(db, { event, businessKey, ref, recipientUserIds, now 
      )
      SELECT ev.event_id, ins.notification_id
      FROM ev LEFT JOIN ins ON true`,
-    [event, businessKey, refs[0][1], now, recipients],
-  );
+    values: [event, businessKey, refs[0][1], now, recipients],
+  });
   return {
     eventId: result.rows[0] ? String(result.rows[0].event_id) : null,
     notificationIds: result.rows.map((r) => r.notification_id).filter(Boolean).map(String),

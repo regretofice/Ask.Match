@@ -27,7 +27,8 @@ function loadConfig(env = process.env) {
     nodeEnv,
     databaseUrl,
     port: intFromEnv(env.PORT, 3000, 'PORT'),
-    pgPoolMax: intFromEnv(env.PG_POOL_MAX, 20, 'PG_POOL_MAX'),
+    // Windows 演示机上并发新建大量连接会拖慢首批申请，同一活动的写入本就需要排队取锁。
+    pgPoolMax: intFromEnv(env.PG_POOL_MAX, process.platform === 'win32' ? 4 : 20, 'PG_POOL_MAX'),
     testIdentityEnabled: boolFromEnv(env.M1_TEST_IDENTITY, nodeEnv !== 'production'),
     cookieSecure: boolFromEnv(env.COOKIE_SECURE, nodeEnv === 'production'),
     sessionCookie: 'askmatch_session',
