@@ -4,6 +4,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { setup } = require('../test-support/helpers');
 const { createEvent } = require('../src/notifications');
+const { createPool } = require('../src/db');
 
 let t;
 
@@ -42,18 +43,25 @@ test('M10：已提交的站内消息可查且仅一条，事件重放不新增�
     recipientUserIds: [organizerMe.body.userId],
     now: t.clock.now(),
   });
-  const second = await createEvent(t.pool, {
-    event: 'APPLICATION_SUBMITTED',
-    businessKey: `application:${applicationId}`,
-    ref: { applicationId },
-    recipientUserIds: [organizerMe.body.userId],
-    now: t.clock.now(),
-  });
-  assert.equal(first.eventId, second.eventId);
-  assert.deepEqual(second.notificationIds, []);
+  const replayPool = createPool(t.config);
+  try {
+    const second = await createEvent(replayPool, {
+      event: 'APPLICATION_SUBMITTED',
+      businessKey: `application:${applicationId}`,
+      ref: { applicationId },
+      recipientUserIds: [organizerMe.body.userId],
+      now: t.clock.now(),
+    });
+    assert.equal(first.eventId, second.eventId);
+    assert.deepEqual(second.notificationIds, []);
+  } finally {
+    await replayPool.end();
+  }
+  assert.equal(await t.count('SELECT count(*) FROM push_attempt'), 0);
   assert.equal(await t.count('SELECT count(*) FROM notification'), 1);
   assert.equal(await t.count('SELECT count(*) FROM notification_event'), 1);
   const inboxAfter = await t.notifications(organizer);
+  assert.equal(inboxAfter.items[0].notificationId, inboxBefore.items[0].notificationId);
   assert.equal(inboxAfter.items.filter((n) => n.type === 'APPLICATION_SUBMITTED').length, 1);
 });
 

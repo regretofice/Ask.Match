@@ -128,7 +128,7 @@ test('安排版本：确认必须携带当前版本，旧版本返回 409 STALE_
   assert.equal(detail.body.remainingSlots, 1);
 });
 
-test('NFR-02：接口只返回获准字段；未确认前无联系方式，X 读不到 A 的消息', async () => {
+test('N02 NFR-02：接口只返回获准字段；未确认前无联系方式，X 读不到 A 的消息', async () => {
   const organizer = await t.login('O');
   const applicant = await t.login('A');
   const outsider = await t.login('X');
@@ -136,7 +136,19 @@ test('NFR-02：接口只返回获准字段；未确认前无联系方式，X 读
   const submitted = await t.apply(applicant, activity.activityId);
   const accepted = await t.decide(organizer, submitted.body.applicationId, 'ACCEPT');
   assert.equal(accepted.status, 200);
-  await t.confirm(applicant, submitted.body.applicationId, 1);
+  const pending = await t.detail(applicant, activity.activityId);
+  assert.equal(pending.status, 200);
+  assert.equal(pending.body.myApplication.status, 'ACCEPTED');
+  assert.deepEqual(Object.keys(pending.body.organizer).sort(), ['nickname', 'noShowCount', 'userId']);
+  const search = await t.request('GET', '/activities?type=SPORTS', { cookie: applicant });
+  assert.equal(search.status, 200);
+  assert.ok(search.body.items.some((item) => item.activityId === activity.activityId));
+  const inbox = await t.notifications(applicant);
+  assert.equal(inbox.items[0].type, 'APPLICATION_ACCEPTED');
+  for (const data of [pending.body, search.body, inbox]) {
+    assert.doesNotMatch(JSON.stringify(data), /"(?:phone|email|wechat|contact\w*|student_?id|password|votes?|voteDetails|offsetProgress|ssoRaw|authRaw)"\s*:/i);
+  }
+  assert.equal((await t.confirm(applicant, submitted.body.applicationId, 1)).status, 200);
 
   const detail = await t.detail(outsider, activity.activityId);
   assert.equal(detail.status, 200);
