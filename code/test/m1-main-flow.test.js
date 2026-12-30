@@ -198,9 +198,12 @@ test('N03：首次响应丢失后重试返回原报名与最新状态，不重�
   const organizer = await t.login('O');
   const applicant = await t.login('A');
   const activity = await t.startActivity(organizer, { capacity: 2 });
-  const first = await t.apply(applicant, activity.activityId);
-  assert.equal(first.status, 201);
-  const applicationId = first.body.applicationId;
+  // A 丢弃整个响应，O 仅从自己的待审批列表获取编号。
+  await t.apply(applicant, activity.activityId);
+  const pending = await t.applications(organizer, activity.activityId, '?status=SUBMITTED');
+  assert.equal(pending.status, 200);
+  assert.equal(pending.body.items.length, 1);
+  const applicationId = pending.body.items[0].applicationId;
 
   const accepted = await t.decide(organizer, applicationId, 'ACCEPT');
   assert.equal(accepted.status, 200);
@@ -213,6 +216,10 @@ test('N03：首次响应丢失后重试返回原报名与最新状态，不重�
   assert.equal(retried.body.statusReason, null);
   assert.equal(retried.body.remainingSlots, 1);
   assert.equal(retried.body.confirmationDeadline, accepted.body.confirmationDeadline);
+  const otherSession = await t.login('A');
+  const current = (await t.detail(otherSession, activity.activityId)).body.myApplication;
+  assert.equal(current.applicationId, applicationId);
+  assert.equal(current.status, retried.body.status);
   assert.equal(retried.body.arrangementVersion, 1);
   assert.equal(Object.prototype.hasOwnProperty.call(retried.body, 'rosterConflict'), false);
 

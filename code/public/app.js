@@ -344,8 +344,8 @@ function renderOrganizerArea(d) {
 
 async function act(fn, successMessage) {
   try {
-    await fn();
-    if (successMessage) showFlash(successMessage);
+    const result = await fn();
+    if (successMessage) showFlash(typeof successMessage === 'function' ? successMessage(result) : successMessage);
     await refreshAll();
   } catch (err) {
     showFlash(err.message, true);
@@ -355,8 +355,16 @@ async function act(fn, successMessage) {
 
 function submitApplication(activityId, intent) {
   return act(
-    () => api(`/activities/${activityId}/applications`, { method: 'POST', body: { intent } }),
-    intent === 'APPLY' ? '报名已提交，状态：已提交' : '已加入候补队列',
+    async () => {
+      try {
+        const result = await api(`/activities/${activityId}/applications`, { method: 'POST', body: { intent } });
+        if (result?.status) return result;
+      } catch (err) {
+        if (err.status) throw err;
+      }
+      throw new Error('报名结果待确认，请联网后刷新详情或重试');
+    },
+    (result) => `当前报名状态：${statusLabel(result.status, result.statusReason)}`,
   );
 }
 

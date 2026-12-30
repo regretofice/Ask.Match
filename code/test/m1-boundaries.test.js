@@ -206,6 +206,11 @@ test('M11：锁定时刻未审批申请转 EXPIRED/ROSTER_LOCKED，审批返回 
   const retry = await t.decide(organizer, applicationId, 'ACCEPT');
   assert.equal(retry.status, 409);
   assert.equal(retry.body.error.reason, 'ROSTER_LOCKED');
+  const replay = await t.apply(applicant, activity.activityId);
+  assert.equal(replay.status, 200);
+  assert.equal(replay.body.applicationId, applicationId);
+  assert.equal(replay.body.status, 'EXPIRED');
+  assert.equal(replay.body.statusReason, 'ROSTER_LOCKED');
   const jobs1 = await t.request('POST', '/internal/jobs/run');
   assert.equal(jobs1.status, 200);
   const jobs2 = await t.request('POST', '/internal/jobs/run');
