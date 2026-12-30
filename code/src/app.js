@@ -19,7 +19,7 @@ const {
   clearSessionCookie,
   hashToken,
 } = require('./auth');
-const { IDENTITIES } = require('./test-identities');
+const { IDENTITIES } = require('./identity-seeds');
 const { publishActivity, listActivities, getActivityDetail } = require('./activities');
 const {
   submitApplication,

@@ -2,7 +2,7 @@
 
 const crypto = require('node:crypto');
 const { AppError, unauthenticated, asyncHandler } = require('./errors');
-const { IDENTITIES } = require('./test-identities');
+const { IDENTITIES } = require('./identity-seeds');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

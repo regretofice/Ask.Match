@@ -2,7 +2,7 @@
 
 const { loadConfig } = require('../src/config');
 const { createPool } = require('../src/db');
-const { seedTestIdentities, IDENTITIES } = require('../src/test-identities');
+const { seedTestIdentities, IDENTITIES } = require('../src/identity-seeds');
 
 async function main() {
   const config = loadConfig();

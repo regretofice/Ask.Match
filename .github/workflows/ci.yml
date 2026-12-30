@@ -35,7 +35,6 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/askmatch
       NODE_ENV: test
       M1_TEST_IDENTITY: "true"
-      M1_METRICS_FILE: test/evidence/n01-metrics.json
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,14 +52,24 @@ jobs:
       - name: Apply schema.sql and seed test identities
         run: npm run db:setup
 
-      - name: Run node:test (M01–M12, N01, N03, unit)
-        run: npm test
+      - name: Run node:test (M01–M12, N01–N03, unit)
+        env:
+          M1_METRICS_FILE: ${{ runner.temp }}/n01-metrics.json
+        shell: bash
+        run: npm test 2>&1 | tee "$RUNNER_TEMP/m1-tests.log"
 
       - name: Upload N01 latency evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: m1-n01-metrics
-          path: code/test/evidence/n01-metrics.json
-          if-no-files-found: ignore
+          path: ${{ runner.temp }}/n01-metrics.json
+          if-no-files-found: error
+
+      - name: Upload test results including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m1-tests
+          path: ${{ runner.temp }}/m1-tests.log
 

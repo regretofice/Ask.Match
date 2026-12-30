@@ -24,7 +24,7 @@ code/
     config.js         环境配置
     db.js             pg Pool 与事务封装（READ COMMITTED，连接 search_path=askmatch）
     auth.js           会话签发/校验/撤销、测试身份登录、Cookie
-    test-identities.js O/A/B/X/R 测试身份与资料种子
+    identity-seeds.js O/A/B/X/R 测试身份与资料种子
     activities.js     发布、列表、详情
     registration.js   报名、审批、确认、补位答复；活动行锁事务；锁定/超时/递补到期物化
     notifications.js  业务事件、站内消息写入去重与收件箱查询

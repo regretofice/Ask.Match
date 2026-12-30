@@ -8,7 +8,7 @@ const { createPool } = require('../src/db');
 const { createMutableClock } = require('../src/clock');
 const { createApp } = require('../src/app');
 const { resetSchema } = require('../src/db-admin');
-const { seedTestIdentities } = require('../src/test-identities');
+const { seedTestIdentities } = require('../src/identity-seeds');
 const { hashToken } = require('../src/auth');
 
 const DEFAULT_DATABASE_URL = 'postgres://postgres:postgres@127.0.0.1:5432/askmatch';
