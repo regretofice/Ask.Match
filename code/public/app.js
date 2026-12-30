@@ -7,6 +7,7 @@ const state = {
   selectedActivityId: null,
   selectedDetail: null,
   applications: [],
+  detailRequest: 0,
 };
 
 const STATUS_LABELS = {
@@ -76,6 +77,7 @@ function showFlash(message, isError = false) {
 }
 
 async function api(path, options = {}) {
+  const session = state.me;
   const init = {
     method: options.method || 'GET',
     headers: { Accept: 'application/json' },
@@ -88,6 +90,7 @@ async function api(path, options = {}) {
   const response = await fetch(path, init);
   let data = null;
   const text = await response.text();
+  if (session !== state.me) throw new Error('登录身份已切换');
   if (text) {
     try {
       data = JSON.parse(text);
@@ -97,7 +100,6 @@ async function api(path, options = {}) {
   }
   if (!response.ok) {
     if (response.status === 401) {
-      state.me = null;
       showLogin();
     }
     const err = new Error(data?.error?.message || `请求失败（${response.status}）`);
@@ -110,10 +112,29 @@ async function api(path, options = {}) {
 }
 
 function showLogin() {
+  state.me = null;
+  state.notifications = [];
+  state.activities = [];
+  closeDetail();
+  // 退出或会话过期后，下一位用户登录时不能短暂看到上一位的收件箱和提示。
+  for (const id of ['who', 'activity-list', 'list-status', 'notification-list', 'flash']) {
+    $(id).textContent = '';
+  }
+  $('flash').classList.add('hidden');
   $('app-view').classList.add('hidden');
   $('login-view').classList.remove('hidden');
-  $('detail-card').classList.add('hidden');
   loadIdentities().catch((err) => showFlash(err.message, true));
+}
+
+function closeDetail() {
+  state.detailRequest += 1;
+  state.selectedActivityId = null;
+  state.selectedDetail = null;
+  state.applications = [];
+  $('detail-card').classList.add('hidden');
+  for (const id of ['detail-title', 'detail-body', 'my-application', 'organizer-area']) {
+    $(id).textContent = '';
+  }
 }
 
 async function showApp() {
@@ -149,9 +170,10 @@ async function boot() {
     state.me = await api('/auth/me');
     await showApp();
   } catch (err) {
-    if (err.status !== 401) showFlash(err.message, true);
-    state.me = null;
-    showLogin();
+    if (err.status !== 401) {
+      showLogin();
+      showFlash(err.message, true);
+    }
   }
 }
 
@@ -162,16 +184,28 @@ async function refreshAll() {
   }
 }
 
+// 单页上限是 100。N01 的 200 笔申请和较早的补位邀请都可能在下一页。
+async function loadItems(path) {
+  const items = [];
+  let cursor;
+  do {
+    const suffix = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+    const page = await api(`${path}?limit=100${suffix}`);
+    items.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return items;
+}
+
 async function loadActivities() {
-  const data = await api('/activities?limit=100');
-  state.activities = data.items;
-  $('list-status').textContent = `共 ${data.items.length} 个可见活动`;
+  state.activities = await loadItems('/activities');
+  $('list-status').textContent = `共 ${state.activities.length} 个可见活动`;
   const container = $('activity-list');
-  if (data.items.length === 0) {
+  if (state.activities.length === 0) {
     container.innerHTML = '<div class="empty">暂时没有活动。先在上方发布一个吧。</div>';
     return;
   }
-  container.innerHTML = data.items.map((a) => `
+  container.innerHTML = state.activities.map((a) => `
     <article class="activity-item" data-id="${esc(a.activityId)}">
       <div>
         <div class="title">${esc(a.type)} · ${esc(a.location)}</div>
@@ -185,39 +219,58 @@ async function loadActivities() {
   }
 }
 
+function noticeSummary(notice) {
+  // 截止时间单独按本地时间显示，不再并列展示摘要里的 UTC 时间。
+  if (notice.confirmationDeadline) {
+    if (notice.type === 'WAITLIST_OFFERED') return `有空位可补位，请答复邀请 #${notice.offerId}`;
+    if (notice.type === 'APPLICATION_ACCEPTED') return '请由本人确认参加';
+  }
+  return notice.summary;
+}
+
 async function loadNotifications() {
-  const data = await api('/notifications?limit=100');
-  state.notifications = data.items;
+  state.notifications = await loadItems('/notifications');
   const container = $('notification-list');
-  if (data.items.length === 0) {
+  if (state.notifications.length === 0) {
     container.innerHTML = '<div class="empty">还没有消息。</div>';
     return;
   }
-  container.innerHTML = data.items.map((n) => `
+  container.innerHTML = state.notifications.map((n) => `
     <div class="notice">
       <div class="type">${esc(TYPE_LABELS[n.type] || n.type)} · ${esc(fmtTime(n.createdAt))}</div>
-      <div class="summary">${esc(n.summary)}</div>
+      <div class="summary">${esc(noticeSummary(n))}</div>
       ${n.confirmationDeadline ? `<time>答复截止：${esc(fmtTime(n.confirmationDeadline))}</time>` : ''}
+      ${n.activityId ? `<button type="button" class="btn ghost small" data-id="${esc(n.activityId)}">查看活动 #${esc(n.activityId)}</button>` : ''}
     </div>
   `).join('');
+  for (const btn of container.querySelectorAll('button[data-id]')) {
+    btn.addEventListener('click', () => openDetail(btn.dataset.id));
+  }
 }
 
 async function openDetail(activityId, { keepSelection = false } = {}) {
+  const request = ++state.detailRequest;
   try {
     const detail = await api(`/activities/${activityId}`);
-    state.selectedActivityId = detail.activityId;
-    state.selectedDetail = detail;
+    if (request !== state.detailRequest) return;
     let applications = [];
     if (state.me && detail.organizer.userId === state.me.userId) {
-      const list = await api(`/activities/${activityId}/applications?limit=100`);
-      applications = list.items;
+      applications = await loadItems(`/activities/${activityId}/applications`);
     }
+    // 登录后才收到的邀请，其 offerId 只随站内通知返回。
+    const mine = detail.myApplication;
+    if (mine?.status === 'WAITLIST_OFFERED' && !findOfferNotice(mine.applicationId)) {
+      await loadNotifications();
+    }
+    if (request !== state.detailRequest) return;
+    state.selectedActivityId = detail.activityId;
+    state.selectedDetail = detail;
     state.applications = applications;
     renderDetail();
     $('detail-card').classList.remove('hidden');
-    if (keepSelection) $('detail-card').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (!keepSelection) $('detail-card').scrollIntoView({ block: 'nearest' });
   } catch (err) {
-    showFlash(err.message, true);
+    if (request === state.detailRequest) showFlash(err.message, true);
   }
 }
 
@@ -244,7 +297,7 @@ function renderDetail() {
 }
 
 function findOfferNotice(applicationId) {
-  return state.notifications.find((n) => n.type === 'WAITLIST_OFFERED' && n.applicationId === applicationId)
+  return state.notifications.find((n) => n.type === 'WAITLIST_OFFERED' && n.applicationId === applicationId && n.offerId)
     || null;
 }
 
@@ -349,7 +402,7 @@ async function act(fn, successMessage) {
     await refreshAll();
   } catch (err) {
     showFlash(err.message, true);
-    await refreshAll().catch(() => {});
+    if (err.status !== 401) await refreshAll().catch(() => {});
   }
 }
 
@@ -364,14 +417,15 @@ function submitApplication(activityId, intent) {
       }
       throw new Error('报名结果待确认，请联网后刷新详情或重试');
     },
-    (result) => `当前报名状态：${statusLabel(result.status, result.statusReason)}`,
+    (result) => `当前报名状态：${statusLabel(result.status, result.statusReason)}`
+      + (result.rosterConflict === true ? '。名单中有你已屏蔽的用户。' : ''),
   );
 }
 
 function decideApplication(applicationId, decision) {
   return act(
     () => api(`/applications/${applicationId}/decision`, { method: 'POST', body: { decision } }),
-    decision === 'ACCEPT' ? '已处理审批：接受' : '已处理审批：拒绝',
+    (result) => `审批结果：${statusLabel(result.status, result.statusReason)}，余 ${result.remainingSlots} 席`,
   );
 }
 
@@ -433,19 +487,13 @@ function bindEvents() {
   $('logout-btn').addEventListener('click', async () => {
     try {
       await api('/auth/logout', { method: 'POST' });
-    } catch {
-      // 会话已失效也回到登录页。
+    } catch (err) {
+      if (err.status !== 401) showFlash('退出失败，请联网后重试。', true);
+      return;
     }
-    state.me = null;
-    state.selectedActivityId = null;
-    state.selectedDetail = null;
     showLogin();
   });
-  $('detail-close').addEventListener('click', () => {
-    $('detail-card').classList.add('hidden');
-    state.selectedActivityId = null;
-    state.selectedDetail = null;
-  });
+  $('detail-close').addEventListener('click', closeDetail);
 }
 
 bindEvents();

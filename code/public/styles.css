@@ -214,11 +214,15 @@ input:focus, select:focus { outline: 2px solid #b9d9c5; border-color: var(--prim
 .notice time { font-size: 12px; color: var(--muted); }
 
 .flash {
-  position: sticky;
-  top: 62px;
-  z-index: 9;
-  width: min(1120px, calc(100% - 36px));
-  margin: 12px auto 0;
+  position: fixed;
+  bottom: 18px;
+  left: 0;
+  right: 0;
+  z-index: 11;
+  width: fit-content;
+  max-width: calc(100% - 36px);
+  margin: 0 auto;
+  pointer-events: none;
   padding: 10px 14px;
   border-radius: 10px;
   background: var(--primary-soft);
