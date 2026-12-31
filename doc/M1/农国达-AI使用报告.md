@@ -2,7 +2,7 @@
 
 - 日期：2026-12-29
 - 对应分支：`feat/m1-core`
-- 对应 PR：[#80](https://github.com/regretofice/Ask.Match/pull/80)（open，待非作者 Approve；CI success）
+- 对应 PR：[#80](https://github.com/regretofice/Ask.Match/pull/80)（open；四位成员已 Approve；head `6ce5da2` CI success，新提交待评审人复核）
 - 对应 Issue：#28（US-08）、#33（NFR-01）；M1 集成与 v0.1.0 收尾
 - 编码依据：[SRS](../需求/SRS.md)、[第 6 课讨论决议](../需求/第6课讨论决议.md)、[#68](https://github.com/regretofice/Ask.Match/issues/68)、[接口文档](../设计/接口文档.md)、[OpenAPI](../设计/openapi-core.yaml)、[schema.sql](../设计/schema.sql)、[测试计划](../../test/测试计划.md)、[报名、名额与候补详细设计](../设计/报名名额与候补详细设计.md)
 
@@ -31,28 +31,28 @@
 | 通知 | `code/src/notifications.js` | 业务事件唯一键、收件唯一键、收件箱分页、通知去重 |
 | HTTP 层 | `code/src/app.js`、`code/src/server.js`、`code/src/errors.js`、`code/src/validators.js`、`code/src/db.js` | 统一错误格式、请求追踪、超时与可注入时钟 |
 | 最小界面 | `code/public/index.html`、`code/public/app.js`、`code/public/styles.css` | 测试身份登录、发布、列表、详情、申请、审批、确认、候补答复、消息；原生实现 |
-| 自动化测试 | `code/test/*.test.js`、`code/test/unit/*.test.js`、`code/test-support/helpers.js` | 25 个测试，覆盖 M01–M12、N01、N03、M07、M10、权限、输入校验与界面冒烟 |
+| 自动化测试 | `code/test/*.test.js`、`code/test/unit/*.test.js`、`code/test-support/helpers.js` | 36 个测试，覆盖 M01–M12、N01、N03、M07、M10、权限、输入校验、发起者自动参与、界面逻辑 |
 | 浏览器走查工具 | `code/tools/browser-walkthrough.cjs`、`code/test/evidence/ui/` | 两个独立 Chrome 会话走查 M01–M05 与候补/补位，保存 15 张截图与结果 JSON |
-| CI | `.github/workflows/ci.yml` | Node 20 + PostgreSQL 17 service，`npm ci`、`db:setup`、`npm test`，上传 N01 指标 |
-| 文档 | `code/readme.md`、根 `README.md`、本报告、`test/M1验收执行记录.md` | 运行方式、实现范围、验收证据；不改写既有设计文档 |
+| CI | `.github/workflows/ci.yml` | Node 20 + PostgreSQL 17 service，`npm ci`、`db:setup`、`npm test`，上传 N01 指标与测试日志 |
+| 文档 | `code/readme.md`、根 `README.md`、本报告、`test/M1验收执行记录.md`、`doc/M1/角色与权限差异.md` | 运行方式、实现范围、角色差异、验收证据；未改写既有 SRS/接口/物理设计 |
 
 ## 4. AI 自测结果（非人工验收）
 
 - 测试命令：`npm test`（`node --test --test-concurrency=1 test/`）
-- 结果：**25 个测试全部通过**（M01–M12、N01、N03、M07、M10、会话/权限/字段可见性、输入校验、判定式单元测试、最小界面静态资源冒烟）。
-- N01（本机一次运行）：200 个不同用户并发提交，容量 10；成功 201 共 200 笔；**200/200 在 2 秒内返回**；P95 约 914 ms、最大约 942 ms；随后 200 笔并发审批得到 10 笔 `ACCEPTED`、190 笔 `WAITLISTED`，10 笔并发确认后 `CONFIRMED` 10 笔、余量 0。原始指标见 `code/test/evidence/n01-metrics.json`。
-- 运行环境：Node.js v26.15.0、PostgreSQL 17.12（Windows x64，本地 PostgreSQL 使用 55432 端口）；CI 配置目标为 Node 20 + PostgreSQL 17。
+- 结果：**36 个测试全部通过**（M01–M12、N01、N03、M07、M10、会话/权限/字段可见性、输入校验、判定式单元测试、发起者自动参与、最小界面逻辑与页面静态资源冒烟）；Node 20.20.2 下复跑同为 36/36。
+- N01（2026-12-31 本机一次运行）：200 个不同用户并发提交，容量 11（发起者自动占 1 席，公开余量 10）；成功 201 共 200 笔；**200/200 在 2 秒内返回**；P50/P95/P99/最大约 330/498/512/516 ms；随后 200 笔并发审批得到 10 笔 `ACCEPTED`、190 笔 `WAITLISTED`，10 笔并发确认后余量 0（含发起者共 11 人确认）。原始指标见 `code/test/evidence/n01-metrics.json`。
+- 运行环境：Node.js v26.15.0、PostgreSQL 17.12（Windows x64，本地 PostgreSQL 使用 5432 端口）；CI 配置目标为 Node 20 + PostgreSQL 17。
 - 真实浏览器走查（Chrome 159，两个独立会话）：M01–M05 与候补/补位流程通过；证据见 `code/test/evidence/ui/walkthrough-result.json` 及 15 张截图。走查中的确认超时通过把 B 的确认截止回拨到过去并触发服务端到期任务模拟，等价于测试计划的可控时钟推进。
-- GitHub Actions：`37f1ba9` 的 push 与 pull_request 两次 `CI / Node 20 + PostgreSQL 17` 运行均 success（PR #80）。
+- GitHub Actions：`6ce5da2` 的 push 与 pull_request 两次 `CI / Node 20 + PostgreSQL 17` 运行均 success（PR #80）。
 - 详细证据与已知边界见 [M1 验收执行记录](../../test/M1验收执行记录.md)。
 
 ## 5. 人工修改、审核与待核对项
 
 截至本报告起草时：
 
-- **人工修改**：本次实现尚未经过人工逐行修改；由 AI 直接生成并在本地自测。已修复 AI 自检发现的问题（包括：到期物化与 409 响应同事务提交、确认截止“开场前 1 小时内”的严格边界、PostgreSQL `search_path` 设置）。
-- **人工核对**：待组长/模块负责人核对，重点为 `registration.js` 的锁顺序与重放分支、`notifications.js` 的事件业务键、`activities.js` 的余量读取与字段可见性。
-- **非作者 Approve**：按分工要求，PR #80 需由非作者 Approve 后才能合并；AI 未代替其他成员批准或绕过审批（PR 当前 0 reviews、`mergeable_state=blocked`）。
+- **人工修改**：除 AI 直接生成的部分外，其他成员在 PR #80 上提交了修改：雍致鸣（CI artifact、通知跨连接重放、断网重试/跨会话一致性）、龚滢蓉（预备语句/Windows 连接池优化、UI 余量/分页/补位消息/换号隔离）、马锦浩（活动日期与分页游标校验、多会话/关闭账号测试）；韩钰已 Approve，但 PR 提交历史中暂无她作为作者的提交（需确认贡献记录）。2026-12-31 组长提出“发起者应默认参与，不应申请自己活动”，由 AI 实现为发布时自动写入 `CONFIRMED` 报名并占 1 席。
+- **人工核对**：待组长/模块负责人复核本轮 `6ce5da2`（发起者自动参与、相关测试/证据/角色说明）；此前重点核对项仍为 `registration.js` 的锁顺序与重放分支、`notifications.js` 的事件业务键、`activities.js` 的余量读取与字段可见性。
+- **非作者 Approve**：四位成员已在 `341b9e4` 上批准；`6ce5da2` 在批准后修改了发起者规则，虽仓库规则允许保留 Approve，仍应请评审人复核新提交后再合并；AI 未代替其他成员批准或绕过审批。
 - **v0.1.0 Tag/Release**：需在 PR 获非作者批准并合并到 `main` 后，由有权限的成员在合并提交上创建。
 - **测试报告口径**：M01–M12 的自动化证据为接口/数据库级执行，另有最小界面的真实浏览器走查；M10 在 M1 范围只验证站内通知与事务回滚（外部推送渠道未接入，`push_status=SKIPPED`），未把渠道受理写成设备实收。测试计划中依赖真实外部渠道/设备的 N02、N04–N08 及 M2 用例不在 M1 范围，未计为通过。
 
