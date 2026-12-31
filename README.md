@@ -20,11 +20,13 @@
 
 ## 当前进度
 
+**M1 已交付：** [v0.1.0 已发布](https://github.com/regretofice/Ask.Match/releases/tag/v0.1.0)，[PR #80](https://github.com/regretofice/Ask.Match/pull/80) 已合并到 `main`（合并提交 `80c41a9`），合并后的 `main` CI 通过，[Milestone 1](https://github.com/regretofice/Ask.Match/milestone/1) 已关闭（11 个 Issue 全部关闭）。
+
 M1 核心报名闭环已实现并通过自动化验收：发布、浏览、申请、接受/拒绝、本人确认、状态回查、候补排队与补位答复，以及确认超时、锁定失效、通知去重和最后一席并发控制。**发起者发布后自动加入确认名单并占用 1 席（容量包含发起者）**，无需申请自己的活动。最小原生界面已用两个独立 Chrome 会话走通 M01–M05 与候补/补位流程（[走查结果](code/test/evidence/ui/walkthrough-result.json)）。校园统一身份认证仍以独立演示验证，**未接入真实校园认证或外部推送渠道**；活动变更、退出、重新确认等属于 M2。
 
 本地运行方式见 [代码实现说明](code/readme.md)，M1 验收结果见 [执行记录](test/M1验收执行记录.md)，并发指标见 [N01 记录](code/test/evidence/n01-metrics.json)。
 
-M1 实现见 [PR #80](https://github.com/regretofice/Ask.Match/pull/80)（CI 已通过，待非作者评审后合并）；技术 Issue 见 [#76](https://github.com/regretofice/Ask.Match/issues/76)、[#77](https://github.com/regretofice/Ask.Match/issues/77)、[#78](https://github.com/regretofice/Ask.Match/issues/78)、[#79](https://github.com/regretofice/Ask.Match/issues/79)。
+本次交付的技术 Issue [#76](https://github.com/regretofice/Ask.Match/issues/76)、[#77](https://github.com/regretofice/Ask.Match/issues/77)、[#78](https://github.com/regretofice/Ask.Match/issues/78)、[#79](https://github.com/regretofice/Ask.Match/issues/79) 已随 PR #80 关闭；`v0.1.0` Tag 指向合并提交 `80c41a9`，Release 已发布。
 
 ## 仓库导航
 
@@ -45,6 +47,7 @@ M1 实现见 [PR #80](https://github.com/regretofice/Ask.Match/pull/80)（CI 已
 | 用户访谈和证据 | [调研报告](doc/调研报告/) · [证据索引](doc/需求/证据索引.md) |
 | 项目范围与风险 | [非目标与边界](doc/需求/非目标与边界.md) |
 | 团队分工与协作 | [仓库配置与分工](doc/需求/仓库配置与分工.md) |
+| M1 交付 | [v0.1.0 Release](https://github.com/regretofice/Ask.Match/releases/tag/v0.1.0) · [PR #80](https://github.com/regretofice/Ask.Match/pull/80) · [Milestone 1](https://github.com/regretofice/Ask.Match/milestone/1) |
 | M1 实现与运行 | [代码实现说明](code/readme.md) · [CI 工作流](.github/workflows/ci.yml) · [AI 使用报告](doc/M1/农国达-AI使用报告.md) |
 | M1 角色差异 | [发起者 / 参与者 / 运营管理员权限说明](doc/M1/角色与权限差异.md) |
 | 实现与测试目录 | [代码](code/) · [测试](test/) · [M1 验收执行记录](test/M1验收执行记录.md) |
