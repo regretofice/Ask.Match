@@ -25,8 +25,16 @@ function parseDateTime(value, name) {
   if (typeof value !== 'string' || !TIMEZONE_DATE_TIME.test(value)) {
     throw invalidInput(`${name}必须是带时区的 ISO 8601 时间`);
   }
+  // Date 会将 2 月 30 日等自动顺延。先核对输入的日历日期，避免时区换算跨日。
+  const day = value.slice(0, 10);
+  const calendar = new Date(day);
+  if (Number.isNaN(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== day) {
+    throw invalidInput(`${name}不是有效日期`);
+  }
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) throw invalidInput(`${name}不是有效时间`);
+  if (Number.isNaN(date.getTime()) || value.slice(11, 13) === '24') {
+    throw invalidInput(`${name}不是有效时间`);
+  }
   return date;
 }
 
@@ -68,11 +76,14 @@ function decodeCursor(value, name = 'cursor') {
   if (typeof value !== 'string' || value.length === 0 || value.length > 512) {
     throw invalidInput(`${name} 无效`);
   }
+  let cursor;
   try {
-    return JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
+    cursor = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
   } catch {
     throw invalidInput(`${name} 无效`);
   }
+  if (!isPlainObject(cursor)) throw invalidInput(`${name} 无效`);
+  return cursor;
 }
 
 module.exports = {

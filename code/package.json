@@ -13,7 +13,7 @@
     "db:seed": "node db/seed.js",
     "db:setup": "node db/reset.js && node db/seed.js",
     "test": "node --test --test-concurrency=1",
-    "test:acceptance": "node --test --test-concurrency=1 test/m1-main-flow.test.js test/m1-boundaries.test.js test/m1-permissions.test.js test/m1-concurrency.test.js test/m1-notifications.test.js test/ui-smoke.test.js"
+    "test:acceptance": "node --test --test-concurrency=1 test/m1-main-flow.test.js test/m1-activities.test.js test/m1-boundaries.test.js test/m1-permissions.test.js test/m1-concurrency.test.js test/m1-notifications.test.js test/ui-smoke.test.js"
   },
   "dependencies": {
     "express": "^4.21.2",
