@@ -277,7 +277,8 @@ async function openDetail(activityId, { keepSelection = false } = {}) {
 function renderDetail() {
   const d = state.selectedDetail;
   if (!d) return;
-  $('detail-title').textContent = `${d.type} · ${d.location}`;
+  const isOrganizer = Boolean(state.me && d.organizer && d.organizer.userId === state.me.userId);
+  $('detail-title').textContent = `${d.type} · ${d.location}${isOrganizer ? ' · 我发起的活动' : ''}`;
   $('detail-body').innerHTML = `
     <dl class="kv">
       <div><dt>开始时间</dt><dd>${esc(fmtTime(d.startAt))}</dd></div>
@@ -286,9 +287,9 @@ function renderDetail() {
       <div><dt>费用</dt><dd>${esc(d.feeMode)}</dd></div>
       <div><dt>剩余名额</dt><dd>${d.remainingSlots} / ${d.capacity}</dd></div>
       <div><dt>安排版本</dt><dd>v${d.arrangementVersion}</dd></div>
-      <div><dt>发起者</dt><dd>${esc(d.organizer.nickname)}（失约 ${d.organizer.noShowCount} 次）</dd></div>
+      <div><dt>发起者（自动占 1 席）</dt><dd>${esc(d.organizer.nickname)}（失约 ${d.organizer.noShowCount} 次）</dd></div>
       <div><dt>已确认名单</dt><dd>${d.confirmedParticipants.length
-        ? d.confirmedParticipants.map((p) => `${esc(p.nickname)}（失约 ${p.noShowCount} 次）`).join('、')
+        ? d.confirmedParticipants.map((p) => `${esc(p.nickname)}${p.userId === d.organizer.userId ? '（发起者）' : ''}（失约 ${p.noShowCount} 次）`).join('、')
         : '暂无'}</dd></div>
     </dl>
   `;
@@ -304,6 +305,7 @@ function findOfferNotice(applicationId) {
 function renderMyApplication(d) {
   const box = $('my-application');
   const app = d.myApplication;
+  const isOrganizer = Boolean(state.me && d.organizer && d.organizer.userId === state.me.userId);
   if (!app) {
     const canApply = !d.rosterLocked && d.activityStatus === 'SCHEDULED' && d.remainingSlots > 0;
     const canWaitlist = d.canJoinWaitlist;
@@ -324,7 +326,11 @@ function renderMyApplication(d) {
   let hint = '';
   if (app.status === 'SUBMITTED') hint = '尚未确认，请勿按已确认安排行程。此状态不占用名额。';
   if (app.status === 'ACCEPTED') hint = `已预留一席，请在 ${fmtTime(app.confirmationDeadline)} 前由本人确认参加。`;
-  if (app.status === 'CONFIRMED') hint = '已进入确认名单，沿用原有预留名额。';
+  if (app.status === 'CONFIRMED') {
+    hint = isOrganizer
+      ? '你是发起者，已自动加入确认名单并占用 1 席，无需申请自己发起的活动；可在下方审批其他报名。'
+      : '已进入确认名单，沿用原有预留名额。';
+  }
   if (app.status === 'WAITLISTED') hint = '候补中，不占用名额；有空位时按入队顺序邀请。';
   if (app.status === 'WAITLIST_OFFERED') hint = `获得补位邀请，请在 ${fmtTime(app.confirmationDeadline)} 前答复。`;
   if (app.status === 'EXPIRED') hint = '本次报名已失效，不再占用或恢复名额。';
@@ -374,6 +380,7 @@ function renderOrganizerArea(d) {
           <div class="app-row">
             <div class="who-line">
               <strong>${esc(a.applicant.nickname)}</strong>
+              ${a.applicant.userId === d.organizer.userId ? '<span class="status-pill good">发起者</span>' : ''}
               <span class="muted">#${esc(a.applicationId)} · 失约 ${a.applicant.noShowCount} 次</span>
               <span class="status-pill ${statusClass(a.status)}">${esc(statusLabel(a.status, a.statusReason))}</span>
             </div>
@@ -499,4 +506,3 @@ function bindEvents() {
 bindEvents();
 $('f-start').value = defaultStartValue();
 boot();
-

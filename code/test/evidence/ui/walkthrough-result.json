@@ -1,10 +1,10 @@
 {
   "status": "passed",
-  "executedAt": "2026-12-29T10:13:43.887Z",
+  "executedAt": "2026-12-31T06:00:58.981Z",
   "node": "v26.15.0",
   "platform": "win32-x64",
   "activityId": "1",
-  "applicationId": "1",
+  "applicationId": "2",
   "browser": "Chrome/159.0.8154.58",
   "steps": [
     "O 登录并发布活动",
@@ -30,6 +30,11 @@
         "login_name": "testb",
         "status": "EXPIRED",
         "status_reason": "CONFIRMATION_EXPIRED"
+      },
+      {
+        "login_name": "testo",
+        "status": "CONFIRMED",
+        "status_reason": null
       },
       {
         "login_name": "testr",

@@ -26,7 +26,8 @@ test('M01–M05：发布 → 申请 → 接受 → 本人确认 → 双方重新
   const activity = await t.startActivity(organizer, { capacity: 3 });
   assert.equal(activity.activityStatus, 'SCHEDULED');
   assert.equal(activity.arrangementVersion, 1);
-  assert.equal(activity.remainingSlots, 3);
+  // 发起者发布即成为已确认参与者并占 1 席，初始剩余 = 容量 - 1。
+  assert.equal(activity.remainingSlots, 2);
   assert.equal(activity.rosterLocked, false);
   assert.equal(activity.canJoinWaitlist, false);
   assert.ok(activity.activityId);
@@ -56,6 +57,13 @@ test('M01–M05：发布 → 申请 → 接受 → 本人确认 → 双方重新
   assert.equal(detail1.body.myApplication, null);
   assert.equal(detail1.body.organizer.nickname, '发起者O');
   assert.equal(detail1.body.organizer.noShowCount, 0);
+  assert.deepEqual(detail1.body.confirmedParticipants.map((p) => p.nickname), ['发起者O']);
+
+  const organizerDetail1 = await t.detail(organizer, activity.activityId);
+  assert.equal(organizerDetail1.status, 200);
+  assert.equal(organizerDetail1.body.myApplication.status, 'CONFIRMED');
+  assert.equal(organizerDetail1.body.myApplication.inRoster, true);
+  assert.equal(organizerDetail1.body.remainingSlots, 2);
 
   // M02：A 提交 APPLY，状态 SUBMITTED，不占席；O 看到待审记录与新申请通知。
   const submitted = await t.apply(applicant, activity.activityId);
@@ -122,8 +130,11 @@ test('M01–M05：发布 → 申请 → 接受 → 本人确认 → 双方重新
   assert.equal(applicantDetailConfirmed.body.myApplication.status, 'CONFIRMED');
   assert.equal(applicantDetailConfirmed.body.myApplication.inRoster, true);
   assert.equal(applicantDetailConfirmed.body.remainingSlots, initialRemaining - 1);
-  assert.equal(applicantDetailConfirmed.body.confirmedParticipants.length, 1);
-  assert.equal(applicantDetailConfirmed.body.confirmedParticipants[0].nickname, '参与者A');
+  assert.equal(applicantDetailConfirmed.body.confirmedParticipants.length, 2);
+  assert.deepEqual(
+    applicantDetailConfirmed.body.confirmedParticipants.map((p) => p.nickname),
+    ['发起者O', '参与者A'],
+  );
 
   // 同一版本重复确认：返回当前结果，不重复占席。
   const confirmedAgain = await t.confirm(applicant, applicationId, 1);
@@ -138,10 +149,13 @@ test('M01–M05：发布 → 申请 → 接受 → 本人确认 → 双方重新
   const oDetail = await t.detail(organizerRelogin, activity.activityId);
   assert.equal(aDetail.body.myApplication.applicationId, applicationId);
   assert.equal(aDetail.body.myApplication.status, 'CONFIRMED');
-  assert.equal(oDetail.body.myApplication, null);
-  assert.equal(oDetail.body.confirmedParticipants.length, 1);
-  assert.equal(oDetail.body.confirmedParticipants[0].userId, aDetail.body.myApplication
-    ? aDetail.body.confirmedParticipants[0].userId : null);
+  assert.equal(oDetail.body.myApplication.status, 'CONFIRMED');
+  assert.equal(oDetail.body.myApplication.inRoster, true);
+  assert.equal(oDetail.body.confirmedParticipants.length, 2);
+  assert.deepEqual(
+    oDetail.body.confirmedParticipants.map((p) => p.nickname).sort(),
+    ['发起者O', '参与者A'].sort(),
+  );
   assert.equal(aDetail.body.remainingSlots, initialRemaining - 1);
   assert.equal(oDetail.body.remainingSlots, initialRemaining - 1);
   assert.equal(oDetail.body.arrangementVersion, aDetail.body.arrangementVersion);
@@ -156,7 +170,7 @@ test('M01–M05：发布 → 申请 → 接受 → 本人确认 → 双方重新
      WHERE activity_id = $1 AND status IN ('ACCEPTED','CONFIRMED','PENDING_RECONFIRMATION')`,
     [activity.activityId],
   );
-  assert.equal(holders, 1);
+  assert.equal(holders, 2);
   const organizerInboxAfterConfirm = await t.notifications(organizer);
   assert.equal(organizerInboxAfterConfirm.items.filter((n) => n.type === 'APPLICATION_SUBMITTED').length, 1);
   const applicantInboxAfterConfirm = await t.notifications(applicant);
@@ -174,18 +188,18 @@ test('M08：拒绝后重复拒绝幂等，余量不变且只发一条拒绝通�
   const rejected = await t.decide(organizer, applicationId, 'REJECT');
   assert.equal(rejected.status, 200);
   assert.equal(rejected.body.status, 'REJECTED');
-  assert.equal(rejected.body.remainingSlots, 3);
+  assert.equal(rejected.body.remainingSlots, 2);
   assert.equal(rejected.body.confirmationDeadline, null);
 
   const rejectedAgain = await t.decide(organizer, applicationId, 'REJECT');
   assert.equal(rejectedAgain.status, 200);
   assert.equal(rejectedAgain.body.status, 'REJECTED');
-  assert.equal(rejectedAgain.body.remainingSlots, 3);
+  assert.equal(rejectedAgain.body.remainingSlots, 2);
 
   const detail = await t.detail(applicant, activity.activityId);
   assert.equal(detail.body.myApplication.status, 'REJECTED');
   assert.equal(detail.body.myApplication.inRoster, false);
-  assert.equal(detail.body.remainingSlots, 3);
+  assert.equal(detail.body.remainingSlots, 2);
 
   const inbox = await t.notifications(applicant);
   assert.equal(inbox.items.filter((n) => n.type === 'APPLICATION_REJECTED').length, 1);
@@ -197,7 +211,7 @@ test('M08：拒绝后重复拒绝幂等，余量不变且只发一条拒绝通�
 test('N03：首次响应丢失后重试返回原报名与最新状态，不重复建档或通知', async () => {
   const organizer = await t.login('O');
   const applicant = await t.login('A');
-  const activity = await t.startActivity(organizer, { capacity: 2 });
+  const activity = await t.startActivity(organizer, { capacity: 3 });
   // A 丢弃整个响应，O 仅从自己的待审批列表获取编号。
   await t.apply(applicant, activity.activityId);
   const pending = await t.applications(organizer, activity.activityId, '?status=SUBMITTED');
@@ -223,7 +237,7 @@ test('N03：首次响应丢失后重试返回原报名与最新状态，不重�
   assert.equal(retried.body.arrangementVersion, 1);
   assert.equal(Object.prototype.hasOwnProperty.call(retried.body, 'rosterConflict'), false);
 
-  assert.equal(await t.count('SELECT count(*) FROM application WHERE activity_id = $1', [activity.activityId]), 1);
+  assert.equal(await t.count('SELECT count(*) FROM application WHERE activity_id = $1', [activity.activityId]), 2);
   const organizerInbox = await t.notifications(organizer);
   assert.equal(organizerInbox.items.filter((n) => n.type === 'APPLICATION_SUBMITTED').length, 1);
   const applicantInbox = await t.notifications(applicant);
@@ -243,7 +257,7 @@ test('N03：同一用户并发首次提交只创建一条报名，分别返回 2
   assert.equal(r1.body.applicationId, r2.body.applicationId);
   assert.equal(r1.body.status, 'SUBMITTED');
   assert.equal(r2.body.status, 'SUBMITTED');
-  assert.equal(await t.count('SELECT count(*) FROM application WHERE activity_id = $1', [activity.activityId]), 1);
+  assert.equal(await t.count('SELECT count(*) FROM application WHERE activity_id = $1', [activity.activityId]), 2);
   const inbox = await t.notifications(organizer);
   assert.equal(inbox.items.filter((n) => n.type === 'APPLICATION_SUBMITTED').length, 1);
   assert.equal(await t.count("SELECT count(*) FROM notification_event WHERE event = 'APPLICATION_SUBMITTED'"), 1);
@@ -269,7 +283,7 @@ test('N03：首次事务在提交前回滚不留下报名或通知，之后重�
 
   const failed = await t.apply(applicant, activity.activityId);
   assert.equal(failed.status, 500);
-  assert.equal(await t.count('SELECT count(*) FROM application WHERE activity_id = $1', [activity.activityId]), 0);
+  assert.equal(await t.count('SELECT count(*) FROM application WHERE activity_id = $1', [activity.activityId]), 1);
   assert.equal(await t.count('SELECT count(*) FROM notification_event'), 0);
   assert.equal(await t.count('SELECT count(*) FROM notification'), 0);
 
@@ -279,8 +293,8 @@ test('N03：首次事务在提交前回滚不留下报名或通知，之后重�
   const retried = await t.apply(applicant, activity.activityId);
   assert.equal(retried.status, 201);
   assert.equal(retried.body.status, 'SUBMITTED');
-  assert.equal(retried.body.remainingSlots, 3);
-  assert.equal(await t.count('SELECT count(*) FROM application WHERE activity_id = $1', [activity.activityId]), 1);
+  assert.equal(retried.body.remainingSlots, 2);
+  assert.equal(await t.count('SELECT count(*) FROM application WHERE activity_id = $1', [activity.activityId]), 2);
   const inbox = await t.notifications(organizer);
   assert.equal(inbox.items.filter((n) => n.type === 'APPLICATION_SUBMITTED').length, 1);
 });

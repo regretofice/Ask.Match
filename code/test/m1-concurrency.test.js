@@ -29,7 +29,8 @@ function percentile(sorted, p) {
 
 test('N01：余量 10 时 200 人并发申请满足 2 秒目标；并发审批与确认不超过 10 席', async () => {
   const organizer = await t.login('O');
-  const activity = await t.startActivity(organizer, { capacity: 10 });
+  // 容量 11：发起者自动确认占 1 席，剩余公开名额为 10（即原 N01 场景的余量 10）。
+  const activity = await t.startActivity(organizer, { capacity: 11 });
   const users = await t.createUsers(200, { prefix: 'n01u', nicknamePrefix: '并发用户' });
 
   // 200 个不同用户同步发起普通申请，逐笔记录完整响应耗时。
@@ -52,14 +53,16 @@ test('N01：余量 10 时 200 人并发申请满足 2 秒目标；并发审批�
   assert.equal(await t.count(
     'SELECT count(*) FROM application WHERE activity_id = $1',
     [activity.activityId],
-  ), 200);
+  ), 201);
 
   const latencies = submitResults.map((r) => r.latencyMs).sort((a, b) => a - b);
   const under2s = latencies.filter((ms) => ms <= 2000).length;
   const metrics = {
     scenario: 'N01',
     concurrentSubmissions: 200,
-    capacity: 10,
+    capacity: 11,
+    organizerSeats: 1,
+    availableSeats: 10,
     successStatus201: 200,
     within2s: under2s,
     within2sPercent: Number(((under2s / latencies.length) * 100).toFixed(1)),
@@ -111,7 +114,7 @@ test('N01：余量 10 时 200 人并发申请满足 2 秒目标；并发审批�
     `SELECT count(*) FROM application
      WHERE activity_id = $1 AND status IN ('ACCEPTED','CONFIRMED','PENDING_RECONFIRMATION')`,
     [activity.activityId],
-  ), 10);
+  ), 11);
   assert.equal(await t.count(
     `SELECT count(*) FROM application WHERE activity_id = $1 AND status = 'WAITLISTED'`,
     [activity.activityId],
@@ -135,17 +138,17 @@ test('N01：余量 10 时 200 人并发申请满足 2 秒目标；并发审批�
     `SELECT count(*) FROM application
      WHERE activity_id = $1 AND status IN ('ACCEPTED','CONFIRMED','PENDING_RECONFIRMATION')`,
     [activity.activityId],
-  ), 10);
+  ), 11);
   assert.equal(await t.count(
     `SELECT count(*) FROM application WHERE activity_id = $1 AND status = 'CONFIRMED'`,
     [activity.activityId],
-  ), 10);
+  ), 11);
   assert.equal(await t.count(
     "SELECT count(*) FROM notification_event WHERE event = 'APPLICATION_ACCEPTED'",
   ), 10);
   const finalDetail = await t.detail(organizer, activity.activityId);
   assert.equal(finalDetail.body.remainingSlots, 0);
-  assert.equal(finalDetail.body.confirmedParticipants.length, 10);
+  assert.equal(finalDetail.body.confirmedParticipants.length, 11);
   console.log(`N01_APPROVAL_METRICS ${JSON.stringify({
     approvalWallMs: Number(approvalWallMs.toFixed(1)),
     accepted: 10,

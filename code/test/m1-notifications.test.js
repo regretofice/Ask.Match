@@ -99,7 +99,7 @@ test('M10：审批事务在通知写入前回滚，报名状态、通知与待�
   // 事务回滚：报名仍为 SUBMITTED、余量未扣、通知/事件均未新增。
   const detailAfterFailure = await t.detail(applicant, activity.activityId);
   assert.equal(detailAfterFailure.body.myApplication.status, 'SUBMITTED');
-  assert.equal(detailAfterFailure.body.remainingSlots, 3);
+  assert.equal(detailAfterFailure.body.remainingSlots, 2);
   assert.deepEqual({
     applications: await t.count('SELECT count(*) FROM application'),
     notifications: await t.count('SELECT count(*) FROM notification'),
@@ -118,7 +118,7 @@ test('M10：审批事务在通知写入前回滚，报名状态、通知与待�
   const accepted = await t.decide(organizer, applicationId, 'ACCEPT');
   assert.equal(accepted.status, 200);
   assert.equal(accepted.body.status, 'ACCEPTED');
-  assert.equal(accepted.body.remainingSlots, 2);
+  assert.equal(accepted.body.remainingSlots, 1);
   const applicantInbox = await t.notifications(applicant);
   assert.equal(applicantInbox.items.filter((n) => n.type === 'APPLICATION_ACCEPTED').length, 1);
   assert.equal(applicantInbox.items[0].pushStatus, 'SKIPPED');

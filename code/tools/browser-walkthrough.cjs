@@ -197,7 +197,7 @@ async function checkSeats(cdp, activityId, remaining) {
     const item = [...document.querySelectorAll('.activity-item')].find((el) => el.dataset.id === ${JSON.stringify(activityId)});
     const field = [...document.querySelectorAll('#detail-body dt')].find((el) => el.textContent === '剩余名额');
     return item?.querySelector('.seat')?.textContent === '余 ${remaining} 席'
-      && field?.nextElementSibling?.textContent === '${remaining} / 3';
+      && field?.nextElementSibling?.textContent === '${remaining} / 4';
   })()`), `列表与详情均显示余 ${remaining} 席`);
 }
 
@@ -260,7 +260,8 @@ async function main() {
       };
       set('f-type', 'SPORTS');
       set('f-location', '操场');
-      set('f-capacity', '3');
+      // 容量 4 = 发起者自动占 1 席 + 3 个对外名额。
+      set('f-capacity', '4');
       set('f-fee', 'AA');
       document.getElementById('publish-form').requestSubmit();
       return true;

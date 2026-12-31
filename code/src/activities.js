@@ -1,6 +1,7 @@
 'use strict';
 
 const { invalidInput, notFound } = require('./errors');
+const { withTransaction } = require('./db');
 const {
   requireObject,
   requireTrimmedString,
@@ -55,16 +56,28 @@ async function publishActivity({ pool, clock, auth, body, requestId }) {
   const lockAt = new Date(startAt.getTime() - 5 * 60 * 1000);
   const lockedNow = now.getTime() >= lockAt.getTime();
 
-  const inserted = await pool.query(
-    `INSERT INTO activity
-       (organizer_user_id, activity_type, time_mode, starts_at, location, capacity,
-        share_cost, status, arrangement_version, roster_locked_at)
-     VALUES ($1, $2, 'FIXED', $3, $4, $5, $6, 'SCHEDULED', 1, $7)
-     RETURNING *`,
-    [auth.userId, type, startAt, location, input.capacity, input.feeMode === 'AA', lockedNow ? lockAt : null],
-  );
-  const row = inserted.rows[0];
-  const remaining = row.capacity;
+  const row = await withTransaction(pool, async (client) => {
+    const inserted = await client.query(
+      `INSERT INTO activity
+         (organizer_user_id, activity_type, time_mode, starts_at, location, capacity,
+          share_cost, status, arrangement_version, roster_locked_at)
+       VALUES ($1, $2, 'FIXED', $3, $4, $5, $6, 'SCHEDULED', 1, $7)
+       RETURNING *`,
+      [auth.userId, type, startAt, location, input.capacity, input.feeMode === 'AA', lockedNow ? lockAt : null],
+    );
+    const created = inserted.rows[0];
+    // 发起者默认是已确认参与者：发布即占一席，不需要也不应该再申请自己发起的活动。
+    // 若发布时已到锁定时刻（距开场不超过 5 分钟），直接写入 locked 快照标记，
+    // 使锁定后的余量仍为 capacity - 1。
+    await client.query(
+      `INSERT INTO application
+         (activity_id, user_id, status, submitted_at, was_confirmed_at_lock)
+       VALUES ($1, $2, 'CONFIRMED', $3, $4)`,
+      [created.activity_id, auth.userId, now, lockedNow],
+    );
+    return created;
+  });
+  const remaining = row.capacity - 1;
   return {
     activityId: String(row.activity_id),
     type: row.activity_type,
@@ -265,4 +278,3 @@ async function getActivityDetail({ pool, clock, config, auth, activityId, reques
 }
 
 module.exports = { publishActivity, listActivities, getActivityDetail };
-

@@ -83,12 +83,13 @@ npm test
 ```
 
 - `test/m1-main-flow.test.js`：M01–M05、M08、N03（重试、并发重复提交、首次回滚后重试）
+- `test/m1-activities.test.js`：M01 发布/查询校验、闰日、5 分钟锁定边界、翻页、发起者自动加入确认名单并占席
 - `test/m1-boundaries.test.js`：M06、M09、M11、M12（并发最后一席、确认超时、锁定、补位拒绝/超时/顺延）
 - `test/m1-permissions.test.js`：M07、会话失效、安排版本、字段可见性、输入校验
 - `test/m1-notifications.test.js`：M10（通知事件重放去重、事务回滚、收件箱分页）
 - `test/m1-concurrency.test.js`：N01（200 人并发申请，记录逐笔耗时；并发审批与确认）
 - `test/test-identity-disabled.test.js`：测试身份隔离
-- `test/ui-smoke.test.js`：最小界面静态资源与测试身份列表冒烟
+- `test/ui-smoke.test.js`：最小界面静态资源、分页/换号隔离/断网重试/余量显示的页面逻辑
 - `test/unit/registration-rules.test.js`：锁定时刻与确认截止判定式
 
 执行结果见 [M1 验收执行记录](../test/M1验收执行记录.md)，本机 N01 指标见 [test/evidence/n01-metrics.json](test/evidence/n01-metrics.json)。CI 在 [.github/workflows/ci.yml](../.github/workflows/ci.yml) 中启动 PostgreSQL 17、执行 `npm ci` → `npm run db:setup` → `npm test`。
@@ -125,11 +126,13 @@ node tools/browser-walkthrough.cjs
 ### 关键规则落点
 
 - **名额事务**：所有影响名额的写入口先 `SELECT ... FROM activity ... FOR UPDATE`，再按主键锁报名/邀请；使用 READ COMMITTED，锁后按服务端当前时间重新判断。`ACCEPTED/CONFIRMED/PENDING_RECONFIRMATION` 各占一席；锁定后按 `was_confirmed_at_lock` 固化余量。
+- **发起者自动参与**：发布活动时在同一事务内为发起者写入一条 `CONFIRMED` 报名；发起者无需申请自己发起的活动，重复申请复用原记录。**容量包含发起者**，发布后初始余量为 `capacity - 1`；发起者出现在 `confirmedParticipants`、`myApplication` 和发起者的申请/候补队列中。距离开场不足 5 分钟发布时直接写入锁定快照标记，余量仍为 `capacity - 1`。
 - **确认期限**：`min(提交时刻 + 活动配置时限, 开场前 5 分钟)`；提交时刻严格晚于“开场前 1 小时”时再与 `提交时刻 + 30 分钟`取较早者。审批不重置期限。默认 1440 分钟，数据库列约束 30–10080 分钟。
 - **锁定**：到达 `starts_at - 5 分钟` 即锁定，不依赖定时器是否先运行。`SUBMITTED/ACCEPTED/PENDING_RECONFIRMATION/WAITLISTED/WAITLIST_OFFERED` 统一转 `EXPIRED / ROSTER_LOCKED`，通知申请人及发起者，关闭 `OPEN` 邀请，不再顺延。`CONFIRMED` 记录 `was_confirmed_at_lock=true`。
 - **候补**：未锁定且满员时开放候补，仅本人选择 `JOIN_WAITLIST` 才建档；候补顺序为 `waitlisted_at, application_id`；有空位时按队首发邀请，不占席；邀请默认答复窗口 30 分钟（`OFFER_WINDOW_MINUTES`），截止不晚于锁定时刻；拒绝/超时均转 `WAITLIST_ENDED`，邀请分别记 `DECLINED/EXPIRED`，不记失约，仍满足条件才顺延下一位。
 - **幂等与回滚**：新申请通知业务键为报名编号；接受/拒绝通知分别按报名与该次决定；补位邀请按邀请编号；锁定失效按报名与锁定事件。报名、状态、事件、站内消息同事务提交，事务失败全部回滚。重试的 `requestId` 不参与去重。
 - **权限与字段**：无会话 401；资源不存在/不可见 404；可见但非发起者/非本人 403；会话失效（注销、到期、账号关闭）401。返回字段仅包含 `VisibleUser {userId,nickname,noShowCount}`，不返回联系方式、学号、密码或推送凭据；`rosterConflict` 仅在首次报名 201 命中本人屏蔽时出现。
+- **M1 角色边界**：发起者不是独立账号角色。任何已登录用户都可发布活动并成为该活动的发起者；同一用户可在不同活动中分别是发起者或参与者。发起者额外拥有本活动的申请/候补队列查看和接受/拒绝权限；参与者只能提交自己的报名、确认自己的报名、答复自己的补位邀请、读自己的收件箱；运营管理员 R 在 M1 只有 `isOperator` 标记/页面角色标签，尚无运营后台、举报处置、跨用户资料或消息查看接口。
 - **测试身份**：账号、资料与种子固定为虚构数据；`M1_TEST_IDENTITY` 默认在非 production 环境开启，production 默认关闭；关闭后测试登录与身份列表返回 404，业务接口仍要求有效服务端会话 Cookie。
 
 ## 4. M1 边界与后续（M2 及以后）

@@ -22,7 +22,7 @@ test('M06：两笔待审申请并发争最后一席，一笔 ACCEPTED、一笔 W
   const organizer = await t.login('O');
   const first = await t.login('A');
   const winnerCandidates = [await t.login('B'), await t.login('X')];
-  const activity = await t.startActivity(organizer, { capacity: 2 });
+  const activity = await t.startActivity(organizer, { capacity: 3 });
 
   // 先占一席，使余量为 1。
   const firstApply = await t.apply(first, activity.activityId);
@@ -97,14 +97,14 @@ test('M06：两笔待审申请并发争最后一席，一笔 ACCEPTED、一笔 W
     `SELECT count(*) FROM application
      WHERE activity_id = $1 AND status IN ('ACCEPTED','CONFIRMED','PENDING_RECONFIRMATION')`,
     [activity.activityId],
-  ), 2);
+  ), 3);
 });
 
 test('M09：确认超时释放预留席、不自动确认，迟到确认不能恢复名额', async () => {
   const organizer = await t.login('O');
   const applicant = await t.login('A');
   const other = await t.login('B');
-  const activity = await t.startActivity(organizer, { capacity: 2 });
+  const activity = await t.startActivity(organizer, { capacity: 3 });
   const submitted = await t.apply(applicant, activity.activityId);
   assert.equal(submitted.status, 201);
   const accepted = await t.decide(organizer, submitted.body.applicationId, 'ACCEPT');
@@ -123,7 +123,7 @@ test('M09：确认超时释放预留席、不自动确认，迟到确认不能�
   assert.equal(atDeadline.body.myApplication.status, 'EXPIRED');
   assert.equal(atDeadline.body.myApplication.statusReason, 'CONFIRMATION_EXPIRED');
   assert.equal(atDeadline.body.myApplication.inRoster, false);
-  assert.equal(atDeadline.body.confirmedParticipants.length, 0);
+  assert.equal(atDeadline.body.confirmedParticipants.length, 1);
   assert.equal(atDeadline.body.remainingSlots, 2);
 
   // 迟到确认被拒绝，不能恢复名额。
@@ -142,7 +142,7 @@ test('M09：确认超时释放预留席、不自动确认，迟到确认不能�
   assert.equal(await t.count(
     "SELECT count(*) FROM application WHERE activity_id = $1 AND status IN ('ACCEPTED','CONFIRMED','PENDING_RECONFIRMATION')",
     [activity.activityId],
-  ), 0);
+  ), 1);
 
   // 释放出的名额可被后来的申请正常占用。
   const nextApply = await t.apply(other, activity.activityId);
@@ -177,7 +177,7 @@ test('M11：锁定时刻未审批申请转 EXPIRED/ROSTER_LOCKED，审批返回 
   assert.equal(approval.status, 409);
   assert.equal(approval.body.error.code, 'CONFLICT');
   assert.equal(approval.body.error.reason, 'ROSTER_LOCKED');
-  assert.equal(approval.body.remainingSlots, 2);
+  assert.equal(approval.body.remainingSlots, 1);
 
   const detail = await t.detail(applicant, activity.activityId);
   assert.equal(detail.body.rosterLocked, true);
@@ -185,14 +185,14 @@ test('M11：锁定时刻未审批申请转 EXPIRED/ROSTER_LOCKED，审批返回 
   assert.equal(detail.body.myApplication.status, 'EXPIRED');
   assert.equal(detail.body.myApplication.statusReason, 'ROSTER_LOCKED');
   assert.equal(detail.body.myApplication.inRoster, false);
-  assert.equal(detail.body.remainingSlots, 2);
+  assert.equal(detail.body.remainingSlots, 1);
   assert.equal(detail.body.canJoinWaitlist, false);
 
   // 移出待审批列表，但按 EXPIRED 回查可见。
   const pending = await t.applications(organizer, activity.activityId, '?status=SUBMITTED');
   assert.equal(pending.status, 200);
   assert.equal(pending.body.items.length, 0);
-  assert.equal(pending.body.remainingSlots, 2);
+  assert.equal(pending.body.remainingSlots, 1);
   const expired = await t.applications(organizer, activity.activityId, '?status=EXPIRED');
   assert.equal(expired.body.items.length, 1);
   assert.equal(expired.body.items[0].applicationId, applicationId);
@@ -225,7 +225,7 @@ test('M11：锁定时刻未审批申请转 EXPIRED/ROSTER_LOCKED，审批返回 
   const lateWaitlist = await t.apply(outsider, activity.activityId, 'JOIN_WAITLIST');
   assert.equal(lateWaitlist.status, 409);
   assert.equal(lateWaitlist.body.error.reason, 'ROSTER_LOCKED');
-  assert.equal(await t.count('SELECT count(*) FROM application WHERE activity_id = $1', [activity.activityId]), 1);
+  assert.equal(await t.count('SELECT count(*) FROM application WHERE activity_id = $1', [activity.activityId]), 2);
 });
 
 test('M12：补位邀请拒绝与超时分别落库，报名均为 WAITLIST_ENDED，锁定前只顺延一次', async () => {
@@ -233,7 +233,7 @@ test('M12：补位邀请拒绝与超时分别落库，报名均为 WAITLIST_ENDE
   const expiring = await t.login('A');
   const confirmedUser = await t.login('B');
   const [cUser, dUser, eUser] = await t.createUsers(3, { prefix: 'wlf', nicknamePrefix: '候补者' });
-  const activity = await t.startActivity(organizer, { capacity: 2 });
+  const activity = await t.startActivity(organizer, { capacity: 3 });
 
   const expiringApply = await t.apply(expiring, activity.activityId);
   assert.equal(expiringApply.status, 201);

@@ -9,6 +9,47 @@ before(async () => { t = await setup(); });
 after(async () => { await t.close(); });
 beforeEach(async () => { await t.reset(); });
 
+test('M01：发起者发布即自动加入确认名单并占 1 席，无需也不能重复申请', async () => {
+  const organizer = await t.login('O');
+  const viewer = await t.login('A');
+  const activity = await t.startActivity(organizer, { capacity: 2 });
+  assert.equal(activity.remainingSlots, 1);
+
+  const organizerMe = await t.request('GET', '/auth/me', { cookie: organizer });
+  const detail = await t.detail(viewer, activity.activityId);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.remainingSlots, 1);
+  assert.equal(detail.body.confirmedParticipants.length, 1);
+  assert.equal(detail.body.confirmedParticipants[0].userId, organizerMe.body.userId);
+  assert.equal(detail.body.confirmedParticipants[0].nickname, '发起者O');
+  assert.equal(detail.body.organizer.userId, organizerMe.body.userId);
+
+  const organizerDetail = await t.detail(organizer, activity.activityId);
+  assert.equal(organizerDetail.body.myApplication.status, 'CONFIRMED');
+  assert.equal(organizerDetail.body.myApplication.inRoster, true);
+  assert.equal(organizerDetail.body.myApplication.statusReason, null);
+  assert.equal(organizerDetail.body.myApplication.confirmationDeadline, null);
+  const organizerApplicationId = organizerDetail.body.myApplication.applicationId;
+
+  // 重复点击“申请加入”只会复用原报名，不新建第二条记录，也不改变余量。
+  const again = await t.apply(organizer, activity.activityId);
+  assert.equal(again.status, 200);
+  assert.equal(again.body.applicationId, organizerApplicationId);
+  assert.equal(again.body.status, 'CONFIRMED');
+  assert.equal(again.body.remainingSlots, 1);
+  assert.equal(await t.count(
+    'SELECT count(*) FROM application WHERE activity_id = $1',
+    [activity.activityId],
+  ), 1);
+
+  // 发起者不能拒绝自己的自动报名。
+  const rejectSelf = await t.decide(organizer, organizerApplicationId, 'REJECT');
+  assert.equal(rejectSelf.status, 409);
+  assert.equal(rejectSelf.body.error.code, 'CONFLICT');
+  assert.equal(rejectSelf.body.error.reason, 'INVALID_STATE');
+  assert.equal((await t.detail(viewer, activity.activityId)).body.remainingSlots, 1);
+});
+
 test('M01：拒绝不存在的日期和非未来时间，不写入活动；闰日按原时区校验', async () => {
   const cookie = await t.login('O');
   for (const startAt of [
@@ -38,7 +79,7 @@ test('M01：开场前 5 分钟整发布即锁定，提前 1 毫秒发布仍开�
       assert.equal(data.rosterLocked, offset <= 300000);
       assert.equal(data.canJoinWaitlist, false);
       assert.equal(data.arrangementVersion, 1);
-      assert.equal(data.remainingSlots, activity.capacity);
+      assert.equal(data.remainingSlots, activity.capacity - 1);
     }
   }
 });

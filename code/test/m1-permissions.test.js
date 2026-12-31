@@ -79,11 +79,11 @@ test('M07：无会话 401、不可见 404、可见但无权 403，失败请求�
   // 所有拒绝均无状态、占位或通知变化。
   const detail = await t.detail(applicant, activity.activityId);
   assert.equal(detail.body.myApplication.status, 'SUBMITTED');
-  assert.equal(detail.body.remainingSlots, 2);
+  assert.equal(detail.body.remainingSlots, 1);
   assert.equal(await t.count(
     'SELECT count(*) FROM application WHERE activity_id = $1',
     [activity.activityId],
-  ), 1);
+  ), 2);
   assert.deepEqual({
     applications: await t.count('SELECT count(*) FROM application'),
     notifications: await t.count('SELECT count(*) FROM notification'),
@@ -135,7 +135,7 @@ test('M07：退出仅撤销当前会话，账号关闭后其余会话均失效�
     assert.equal((await t.apply(cookie, activity.activityId)).status, 401);
   }
   assert.equal((await t.detail(owner, activity.activityId)).status, 200);
-  assert.equal(await t.count('SELECT count(*) FROM application'), 0);
+  assert.equal(await t.count('SELECT count(*) FROM application'), 1);
   assert.equal(await t.count('SELECT count(*) FROM notification'), 0);
 });
 
@@ -152,7 +152,7 @@ test('安排版本：确认必须携带当前版本，旧版本返回 409 STALE_
   assert.equal(stale.body.error.code, 'STALE_VERSION');
   const detail = await t.detail(applicant, activity.activityId);
   assert.equal(detail.body.myApplication.status, 'ACCEPTED');
-  assert.equal(detail.body.remainingSlots, 1);
+  assert.equal(detail.body.remainingSlots, 0);
 });
 
 test('N02 NFR-02：接口只返回获准字段；未确认前无联系方式，X 读不到 A 的消息', async () => {
