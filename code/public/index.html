@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>有问必搭 · M1 核心报名</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="login-view" class="login-shell hidden">
+    <div class="login-card">
+      <h1>有问必搭</h1>
+      <p class="subtitle">M1 核心报名闭环 · 测试身份登录</p>
+      <p class="hint">使用预置的 O / A / B / X / R 测试身份。测试身份只在 M1 演示环境启用。</p>
+      <div id="identity-buttons" class="identity-buttons"></div>
+    </div>
+  </div>
+
+  <div id="flash" class="flash hidden" role="status"></div>
+
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="brand">有问必搭 <span class="tag">M1</span></div>
+      <div class="topbar-right">
+        <span id="who" class="who"></span>
+        <button id="refresh-btn" class="btn ghost" type="button">刷新</button>
+        <button id="logout-btn" class="btn ghost" type="button">退出</button>
+      </div>
+    </header>
+    <main class="layout">
+      <section class="card">
+        <h2>发布活动</h2>
+        <form id="publish-form" class="form-grid">
+          <label>活动类型
+            <input id="f-type" name="type" value="SPORTS" maxlength="40" required>
+          </label>
+          <label>开始时间
+            <input id="f-start" name="startAt" type="datetime-local" required>
+          </label>
+          <label>地点
+            <input id="f-location" name="location" value="操场" maxlength="200" required>
+          </label>
+          <label>人数上限
+            <input id="f-capacity" name="capacity" type="number" min="2" value="3" required>
+          </label>
+          <label>费用方式
+            <select id="f-fee" name="feeMode">
+              <option value="AA">AA</option>
+              <option value="FREE">免费</option>
+            </select>
+          </label>
+          <div class="form-actions">
+            <button class="btn primary" type="submit">发布</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>活动列表</h2>
+          <span id="list-status" class="muted"></span>
+        </div>
+        <div id="activity-list" class="stack"></div>
+      </section>
+
+      <section class="card hidden" id="detail-card">
+        <div class="section-head">
+          <h2 id="detail-title">活动详情</h2>
+          <button id="detail-close" class="btn ghost" type="button">关闭</button>
+        </div>
+        <div id="detail-body"></div>
+        <div id="my-application" class="application-box"></div>
+        <div id="organizer-area"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>我的消息</h2>
+          <span class="muted">仅当前登录账号可见</span>
+        </div>
+        <div id="notification-list" class="stack"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

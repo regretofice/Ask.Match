@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main, feat/m1-core]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node 20 + PostgreSQL 17
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: askmatch
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d askmatch"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: code
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/askmatch
+      NODE_ENV: test
+      M1_TEST_IDENTITY: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: code/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Apply schema.sql and seed test identities
+        run: npm run db:setup
+
+      - name: Run node:test (M01–M12, N01–N03, unit)
+        env:
+          M1_METRICS_FILE: ${{ runner.temp }}/n01-metrics.json
+        shell: bash
+        run: npm test 2>&1 | tee "$RUNNER_TEMP/m1-tests.log"
+
+      - name: Upload N01 latency evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m1-n01-metrics
+          path: ${{ runner.temp }}/n01-metrics.json
+          if-no-files-found: error
+
+      - name: Upload test results including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m1-tests
+          path: ${{ runner.temp }}/m1-tests.log
+
