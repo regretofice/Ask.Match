@@ -112,6 +112,33 @@ test('会话失效：注销后旧 Cookie 401；到期时刻相等即失效', asy
   assert.equal(expired.body.error.code, 'UNAUTHENTICATED');
 });
 
+test('M07：退出仅撤销当前会话，账号关闭后其余会话均失效且不影响其他用户', async () => {
+  const owner = await t.login('O');
+  const activity = await t.startActivity(owner);
+  const first = await t.login('A');
+  const second = await t.login('A');
+  assert.notEqual(first, second);
+  assert.equal((await t.request('POST', '/auth/logout', { cookie: first })).status, 200);
+  assert.equal((await t.detail(first, activity.activityId)).status, 401);
+  const me = await t.request('GET', '/auth/me', { cookie: second });
+  assert.equal(me.status, 200);
+  const third = await t.login('A');
+  // 保留未撤销的会话，单独验证账号关闭这一失效条件。
+  const closed = await t.pool.query(
+    `UPDATE account SET closed_at = $1, login_name = NULL, password_hash = NULL
+     WHERE account_id = (SELECT account_id FROM app_user WHERE user_id = $2)`,
+    [t.clock.now(), me.body.userId],
+  );
+  assert.equal(closed.rowCount, 1);
+  for (const cookie of [second, third]) {
+    assert.equal((await t.request('GET', '/notifications', { cookie })).status, 401);
+    assert.equal((await t.apply(cookie, activity.activityId)).status, 401);
+  }
+  assert.equal((await t.detail(owner, activity.activityId)).status, 200);
+  assert.equal(await t.count('SELECT count(*) FROM application'), 0);
+  assert.equal(await t.count('SELECT count(*) FROM notification'), 0);
+});
+
 test('安排版本：确认必须携带当前版本，旧版本返回 409 STALE_VERSION 且不改状态', async () => {
   const organizer = await t.login('O');
   const applicant = await t.login('A');
